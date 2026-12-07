@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>坚果 · 高坚果形象候选（6 版）</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #12151c;
+    color: #e6e9ef;
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  main { max-width: 1040px; margin: 0 auto; padding: 28px 24px 56px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  p.sub { margin: 0 0 18px; color: #9aa4b5; font-size: 14px; line-height: 1.6; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 18px; }
+  .controls .label { font-size: 13px; color: #9aa4b5; margin-right: 4px; }
+  button {
+    font: inherit; font-size: 13px; color: #e6e9ef;
+    background: #1e2433; border: 1px solid #333b4f; border-radius: 8px;
+    padding: 7px 12px; cursor: pointer;
+  }
+  button:hover { border-color: #4d5875; }
+  button.on { background: #2dd4bf; border-color: #2dd4bf; color: #0d1117; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
+  .card {
+    border: 1px solid #2a3040; border-radius: 14px; padding: 14px;
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+  }
+  .card h3 { margin: 0; font-size: 15px; }
+  .card p { margin: 0; font-size: 12.5px; color: #9aa4b5; text-align: center; line-height: 1.5; min-height: 38px; }
+  .frame { padding: 14px; border-radius: 10px; }
+  canvas { image-rendering: crisp-edges; image-rendering: pixelated; display: block; }
+
+  .bg-dark  .frame { background: #1b2030; }
+  .bg-light .frame { background: #f1f3f7; }
+  .bg-checker .frame {
+    background-color: #262c3c;
+    background-image:
+      linear-gradient(45deg, #343c52 25%, transparent 25%, transparent 75%, #343c52 75%),
+      linear-gradient(45deg, #343c52 25%, transparent 25%, transparent 75%, #343c52 75%);
+    background-size: 20px 20px;
+    background-position: 0 0, 10px 10px;
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>坚果 · 高坚果形象候选（6 版）</h1>
+  <p class="sub">全部以高坚果为底：瘦高、金黄、两只挨得很近的眼睛斜着看人。区别在配件和神态。每个都在眨眼和说话。</p>
+  <div class="controls">
+    <span class="label">底色</span>
+    <button data-bg="dark" class="on">深色</button>
+    <button data-bg="light">浅色</button>
+    <button data-bg="checker">透明</button>
+  </div>
+  <div id="grid" class="grid bg-dark"></div>
+</main>
+
+<script>
+/*SPRITE-BEGIN*/
+const CW = 32, CH = 40; // 每个候选形象占的格子
+
+const PAL = {
+  o: '#5b4516', b: '#d2a743', l: '#e6c35e', L: '#f5dc8e', B: '#ab8228', x: '#8a641c', // 坚果
+  m: '#5c1f1c', r: '#e06c6c', w: '#ffffff', k: '#16181d', v: '#e88b7a',             // 嘴 / 眼 / 腮红
+  t: '#2dd4bf', T: '#1f9d8c', u: '#7eeadf',                                         // 青色帽衫 / 毛线帽
+  p: '#4d5b82', P: '#33416a', z: '#26304f', g: '#6b7389',                           // 棒球帽 / 裤子 / 鞋
+  c: '#c9d1dc', C: '#9aa5b5', d: '#3b4252', e: '#4ade80',                           // 笔记本
+  n: '#eef2f7', N: '#c3ccd8', q: '#5c3a21'                                          // 咖啡杯
+};
+
+// 按每行 [左, 右] 的范围生成圆角形体的字符画；x0 是左侧留白基准
+function shapeRows(ranges, x0, cs) {
+  const n = ranges.length;
+  const c = Object.assign({
+    edge: 'o', fill: 'b', light: 'l', shade: 'B', seam: 'x',
+    seamFrom: 1, seamTo: n - 2, hi: null, patch: null, bottomShade: 2, lightCols: 2
+  }, cs);
+  return ranges.map(([a, b], i) => {
+    let s = '.'.repeat(a - x0);
+    for (let x = a; x <= b; x++) {
+      let ch = c.fill;
+      if (i === 0 || i === n - 1 || x === a || x === b) ch = c.edge;
+      else if (c.seam && x === a + 1 && i >= c.seamFrom && i <= c.seamTo) ch = c.seam;
+      else if (c.hi && (x === c.hi[0] || x === c.hi[0] + 1) && (i === c.hi[1] || i === c.hi[1] + 1)) ch = 'L';
+      else if (c.patch && (x === c.patch[0] || x === c.patch[0] + 1) && (i === c.patch[1] || i === c.patch[1] + 1)) ch = c.shade;
+      else if (c.shade && (x >= b - 1 || i >= n - 1 - c.bottomShade)) ch = c.shade;
+      else if (c.light && x >= a + 2 && x <= a + 1 + c.lightCols) ch = c.light;
+      s += ch;
+    }
+    return s;
+  });
+}
+
+// 眼睛：ref 是参考图那种斜着看人的圆眼，front 是正视，dot 是豆豆眼
+const EYES = {
+  ref: {
+    open:   ['.www.', 'wwwkk', 'wwwkk', 'wwwww', '.www.'],
+    closed: ['.....', '.kkk.', '.....', '.....', '.....']
+  },
+  front: {
+    open:   ['.www.', 'wwkkw', 'wwkkw', 'wwwww', '.www.'],
+    closed: ['.....', '.....', '.kkk.', '.....', '.....']
+  },
+  dot: {
+    open:   ['wk', 'kk', 'kk'],
+    closed: ['..', 'kk', '..']
+  }
+};
+
+const MOUTHS = {
+  M: { // 平嘴
+    closed: ['......', '.mmmm.', '......', '......'],
+    small:  ['......', '.mmmm.', '..mm..', '......'],
+    medium: ['......', '.mmmm.', '.mmmm.', '..mm..'],
+    wide:   ['.mmmm.', '.mwwm.', '.mrrrm.', '......']
+  },
+  S: { // 微笑
+    closed: ['m....m', '.mmmm.', '......', '......'],
+    small:  ['......', '.mmmm.', '.mmmm.', '......'],
+    medium: ['......', '.mmmm.', '.mmmm.', '..mm..'],
+    wide:   ['.mmmm.', '.mwwm.', '.mrrrm.', '......']
+  }
+};
+
+const TALK = [
+  ['closed', 350], ['small', 110], ['medium', 130], ['wide', 150], ['medium', 120], ['small', 110],
+  ['closed', 420], ['small', 100], ['medium', 140], ['wide', 160], ['wide', 120], ['medium', 130], ['small', 100],
+  ['closed', 650], ['medium', 120], ['small', 110], ['closed', 900]
+];
+
+const NUT = { edge: 'o', fill: 'b', light: 'l', shade: 'B', seam: 'x' };
+const KNIT = { edge: 'T', fill: 't', light: 'u', shade: 'T', seam: null, bottomShade: 0 };
+const HOOD = { edge: 'T', fill: 't', light: 'u', shade: 'T', seam: null, bottomShade: 0 };
+const CAP = { edge: 'z', fill: 'P', light: 'p', shade: 'z', seam: null, bottomShade: 0 };
+
+// 高坚果身体：36 行，最宽 20 列，顶部圆润、下半段最宽
+const BASE = [[12, 19], [10, 21], [9, 22], [8, 23], [8, 23], ...Array(5).fill([7, 24]),
+  ...Array(18).fill([6, 25]), [7, 24], [7, 24], [7, 24], [8, 23], [8, 23], [9, 22], [10, 21], [12, 19]];
+const BODY = (o) => ({ x: 6, y: 2, rows: shapeRows(BASE, 6, { ...NUT, hi: [10, 5], patch: [20, 20], seamFrom: 4, seamTo: 32, ...o }) });
+// 参考图的眉毛：内侧低、外侧高，显得认真
+const BROWS = { rects: [[10, 12, 4, 1, 'x'], [14, 13, 1, 1, 'x'], [18, 12, 4, 1, 'x'], [17, 13, 1, 1, 'x']] };
+
+// rows：字符画；rects：[x, y, 宽, 高, 字符]。按顺序叠加。
+const VARIANTS = [
+  {
+    id: 'A', name: 'A 原味高坚果', desc: '不加任何配件，参考图的脸：斜视、眉毛、小平嘴',
+    layers: [BODY(), BROWS, { rects: [[21, 8, 2, 1, 'B']] }],
+    eyes: { kind: 'ref', x: 10, y: 13, w: 5, gap: 2 },
+    mouth: { kind: 'M', x: 13, y: 20 }
+  },
+  {
+    id: 'B', name: 'B 高坚果 + 毛线帽', desc: '青色毛线帽盖住尖顶，豆豆眼加微笑',
+    layers: [
+      { x: 6, y: 4, rows: shapeRows(BASE, 6, { ...NUT, hi: [10, 11], patch: [20, 21], seamFrom: 10, seamTo: 31 }) },
+      { x: 7, y: 3, rows: shapeRows([[12, 19], [10, 21], [9, 22], [8, 23], [8, 23], [7, 24], [7, 24], [7, 24]], 7, KNIT) },
+      { x: 6, y: 11, rows: ['T' + 'ut'.repeat(9) + 'T', 'T' + 'ut'.repeat(9) + 'T', 'T' + 'tt'.repeat(9) + 'T'] },
+      { x: 13, y: 1, rows: ['.CCCC.', 'CwwwwC', '.CNNC.'] },
+      { rects: [[9, 24, 2, 1, 'v'], [21, 24, 2, 1, 'v']] }
+    ],
+    eyes: { kind: 'dot', x: 11, y: 19, w: 2, gap: 6 },
+    mouth: { kind: 'S', x: 13, y: 23 }
+  },
+  {
+    id: 'C', name: 'C 高坚果 + 笔记本', desc: '坐在笔记本后面，屏幕背面是绿色的花括号',
+    layers: [
+      BODY(),
+      BROWS,
+      { rects: [[8, 27, 16, 10, 'd'], [9, 28, 14, 8, 'c'], [21, 28, 2, 8, 'C'], [6, 37, 20, 1, 'C'], [7, 38, 18, 1, 'd']] },
+      { x: 13, y: 30, rows: ['.e..e.', 'e....e', 'e....e', '.e..e.'] }
+    ],
+    eyes: { kind: 'ref', x: 10, y: 13, w: 5, gap: 2 },
+    mouth: { kind: 'M', x: 13, y: 20 }
+  },
+  {
+    id: 'D', name: 'D 高坚果穿帽衫', desc: '下半身套一件青色帽衫，带口袋和抽绳，正面看你',
+    layers: [
+      { x: 8, y: 37, rows: ['ooooo', 'oBBBo', '.ooo.'] },
+      { x: 19, y: 37, rows: ['ooooo', 'oBBBo', '.ooo.'] },
+      { rects: [[4, 19, 2, 5, 'T'], [25, 19, 2, 5, 'T']] },
+      BODY({ seamTo: 19 }),
+      { x: 5, y: 23, rows: shapeRows([...Array(7).fill([5, 26]), [6, 25], [6, 25], [6, 25], [7, 24], [7, 24], [8, 23], [7, 24], [7, 24]], 5, HOOD) },
+      { rects: [[10, 30, 12, 4, 'T'], [11, 31, 10, 2, 't'], [13, 24, 1, 4, 'w'], [18, 24, 1, 4, 'w']] },
+      { rects: [[2, 24, 3, 7, 't'], [4, 24, 1, 7, 'T'], [27, 24, 3, 7, 't'], [29, 24, 1, 7, 'T']] },
+      { x: 2, y: 31, rows: ['ooo', 'obb', 'obb', 'ooo'] },
+      { x: 27, y: 31, rows: ['ooo', 'bbo', 'bbo', 'ooo'] }
+    ],
+    eyes: { kind: 'front', x: 10, y: 13, w: 5, gap: 2 },
+    mouth: { kind: 'S', x: 13, y: 19 }
+  },
+  {
+    id: 'E', name: 'E 高坚果 + 手脚 + 咖啡', desc: '加了小手小脚，一只手举着咖啡杯',
+    layers: [
+      BODY(),
+      BROWS,
+      { x: 2, y: 17, rows: ['oooo', 'obbb', 'obbb', 'oooo'] },
+      { rects: [[26, 6, 6, 7, 'C'], [27, 7, 4, 5, 'n'], [28, 7, 2, 1, 'q'], [30, 8, 1, 4, 'N']] },
+      { x: 26, y: 12, rows: ['oooo', 'bbbo', 'bbbo', 'oooo'] },
+      { x: 8, y: 37, rows: ['ooooo', 'oBBBo', '.ooo.'] },
+      { x: 19, y: 37, rows: ['ooooo', 'oBBBo', '.ooo.'] }
+    ],
+    eyes: { kind: 'ref', x: 10, y: 13, w: 5, gap: 2 },
+    mouth: { kind: 'M', x: 13, y: 20 }
+  },
+  {
+    id: 'F', name: 'F 高坚果 + 棒球帽', desc: '藏青棒球帽，帽檐朝右，和斜视的方向一致',
+    layers: [
+      BODY({ seamFrom: 10 }),
+      { rects: [[15, 0, 2, 1, 'z']] },
+      { x: 7, y: 1, rows: shapeRows([[12, 19], [10, 21], [9, 22], [8, 23], [8, 23], [7, 24], [7, 24]], 7, CAP) },
+      { x: 6, y: 8, rows: ['z' + 'p'.repeat(20) + 'z', 'z'.repeat(22)] },
+      { rects: [[14, 4, 4, 2, 't']] },
+      BROWS
+    ],
+    eyes: { kind: 'ref', x: 10, y: 13, w: 5, gap: 2 },
+    mouth: { kind: 'M', x: 13, y: 20 }
+  }
+];
+/*SPRITE-END*/
+
+// ---------- 绘制 ----------
+function drawVariant(v, put, rect, drawRows, mouthFrame, blink) {
+  for (const L of v.layers) {
+    if (L.rows) drawRows(L.rows, L.x, L.y);
+    if (L.rects) for (const [x, y, w, h, ch] of L.rects) rect(x, y, w, h, PAL[ch]);
+  }
+  const e = v.eyes;
+  const set = blink ? EYES[e.kind].closed : EYES[e.kind].open;
+  drawRows(set, e.x, e.y);
+  drawRows(set, e.x + e.w + e.gap, e.y);
+  drawRows(MOUTHS[v.mouth.kind][mouthFrame], v.mouth.x, v.mouth.y);
+}
+
+// ---------- 页面 ----------
+const grid = document.getElementById('grid');
+const items = VARIANTS.map((v, i) => {
+  const card = document.createElement('div');
+  card.className = 'card';
+  const frame = document.createElement('div');
+  frame.className = 'frame';
+  const canvas = document.createElement('canvas');
+  canvas.width = CW; canvas.height = CH;
+  canvas.style.width = CW * 6 + 'px';
+  canvas.style.height = CH * 6 + 'px';
+  const h3 = document.createElement('h3');
+  h3.textContent = v.name;
+  const p = document.createElement('p');
+  p.textContent = v.desc;
+  frame.append(canvas);
+  card.append(frame, h3, p);
+  grid.append(card);
+  const ctx = canvas.getContext('2d');
+  const px = new Array(CW * CH).fill(null);
+  return {
+    v, ctx, img: ctx.createImageData(CW, CH), px,
+    put: (x, y, c) => { if (x >= 0 && x < CW && y >= 0 && y < CH) px[y * CW + x] = c; }
+  };
+});
+
+const talk = { i: 0, left: TALK[0][1] };
+const blinks = items.map((_, i) => ({ left: 1500 + i * 700, closed: 0 }));
+
+function tick(dt) {
+  talk.left -= dt;
+  while (talk.left <= 0) { talk.i = (talk.i + 1) % TALK.length; talk.left += TALK[talk.i][1]; }
+  for (const b of blinks) {
+    b.left -= dt;
+    if (b.left <= 0) { b.closed = 130; b.left = 2800 + (b.left * -1) % 1500; }
+    if (b.closed > 0) b.closed -= dt;
+  }
+}
+
+function paint() {
+  items.forEach((it, i) => {
+    const { px, v } = it;
+    px.fill(null);
+    const rect = (x, y, w, h, c) => { for (let j = 0; j < h; j++) for (let k = 0; k < w; k++) it.put(x + k, y + j, c); };
+    const drawRows = (rows, x, y) => rows.forEach((row, j) => [...row].forEach((ch, k) => { if (ch !== '.') it.put(x + k, y + j, PAL[ch]); }));
+    drawVariant(v, it.put, rect, drawRows, TALK[talk.i][0], blinks[i].closed > 0);
+    const d = it.img.data;
+    for (let k = 0; k < CW * CH; k++) {
+      const c = px[k];
+      if (!c) { d[k * 4 + 3] = 0; continue; }
+      const n = parseInt(c.slice(1), 16);
+      d[k * 4] = n >> 16 & 255; d[k * 4 + 1] = n >> 8 & 255; d[k * 4 + 2] = n & 255; d[k * 4 + 3] = 255;
+    }
+    it.ctx.putImageData(it.img, 0, 0);
+  });
+}
+
+document.querySelectorAll('[data-bg]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    grid.className = 'grid bg-' + btn.dataset.bg;
+    document.querySelectorAll('[data-bg]').forEach(b => b.classList.toggle('on', b === btn));
+  });
+});
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(100, now - last);
+  last = now;
+  tick(dt);
+  paint();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

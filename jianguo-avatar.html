@@ -1,0 +1,1988 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>坚果 · 我的头像</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0b0e13; --panel: #13171e; --panel-2: #171c24;
+    --line: rgba(255, 255, 255, .075); --line-2: rgba(255, 255, 255, .15);
+    --text: #e8edf4; --dim: #8a95a6; --accent: #2fd3ba;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 14px; line-height: 1.55; -webkit-font-smoothing: antialiased;
+  }
+  .app { max-width: 1180px; margin: 0 auto; padding: 30px 24px 56px; }
+  header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+  h1 { font-size: 17px; font-weight: 600; margin: 0; letter-spacing: .01em; }
+  header p { margin: 0; color: var(--dim); font-size: 13px; }
+
+  .layout { display: block; }
+  .bottom { display: grid; grid-template-columns: 292px minmax(0, 1fr); gap: 16px; margin-top: 16px; align-items: start; }
+  @media (max-width: 720px) { .bottom { grid-template-columns: minmax(0, 1fr); } }
+
+  .stage {
+    position: relative; display: flex; justify-content: center; align-items: center;
+    padding: 18px; border: 1px solid var(--line); border-radius: 16px;
+    background: radial-gradient(130% 130% at 50% -10%, #151b25 0%, #0c1016 68%);
+    overflow: hidden;
+  }
+  canvas { image-rendering: crisp-edges; image-rendering: pixelated; display: block; }
+  #scene { cursor: crosshair; touch-action: none; }
+  .bg-dark   { background: #1b2030; }
+  .bg-light  { background: #f1f3f7; }
+  .bg-green  { background: #00b140; }
+  .bg-scene  { background: #0c1016; }
+  .bg-checker {
+    background-color: #1d222d;
+    background-image:
+      linear-gradient(45deg, #262d3b 25%, transparent 25%, transparent 75%, #262d3b 75%),
+      linear-gradient(45deg, #262d3b 25%, transparent 25%, transparent 75%, #262d3b 75%);
+    background-size: 24px 24px; background-position: 0 0, 12px 12px;
+  }
+
+  .outbox {
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; padding: 13px;
+    display: flex; flex-direction: column; gap: 10px; align-items: center;
+  }
+  .outbox span { font-size: 12px; color: var(--dim); }
+  .outinfo dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 7px 14px; font-size: 12.5px; }
+  .outinfo dt { color: var(--dim); }
+  .outinfo dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .outinfo .big { color: var(--accent); font-weight: 600; }
+  .leftcol { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+  .outinfo { width: 100%; }
+
+  .panel {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 14px 16px; align-content: start;
+  }
+  .group { background: rgba(255, 255, 255, .022); border-radius: 12px; padding: 11px 12px 12px; }
+  .group h2 { font-size: 11px; margin: 0 0 9px; color: var(--dim); font-weight: 600; letter-spacing: .1em; }
+  .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+  button {
+    font: inherit; font-size: 13px; color: var(--text);
+    background: #1a1f28; border: 1px solid var(--line); border-radius: 9px;
+    padding: 6px 11px; cursor: pointer;
+    transition: background .12s ease, border-color .12s ease, color .12s ease;
+  }
+  button:hover { background: #212734; border-color: var(--line-2); }
+  button.on, button.primary { background: var(--accent); border-color: var(--accent); color: #061210; font-weight: 600; }
+  button.on:hover, button.primary:hover { background: #45dfc7; border-color: #45dfc7; }
+  button:disabled { opacity: .35; cursor: default; }
+  .hint { margin: 10px 0 0; font-size: 12px; color: var(--dim); line-height: 1.7; overflow-wrap: anywhere; }
+  .hint code { overflow-wrap: anywhere; word-break: break-all; }
+  kbd {
+    font: inherit; font-size: 11px; padding: 1px 5px; border-radius: 5px;
+    background: #1a1f28; border: 1px solid var(--line); color: var(--text);
+  }
+  code { font-family: "Cascadia Code", "Consolas", ui-monospace, monospace; font-size: 12px; }
+  .numrow { display: flex; align-items: center; gap: 8px; }
+  .numrow label { font-size: 12px; color: var(--dim); flex: 1; white-space: nowrap; }
+  .numrow input[type=number] {
+    font: inherit; font-size: 13px; width: 68px; color: var(--text);
+    background: #12161d; border: 1px solid var(--line); border-radius: 9px; padding: 5px 8px;
+  }
+  .numrow input[type=number]:focus { outline: none; border-color: var(--accent); }
+  .numrow .out { font-size: 12px; color: var(--accent); font-variant-numeric: tabular-nums; min-width: 78px; text-align: right; }
+
+  .notes {
+    margin-top: 20px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 14px;
+    background: var(--panel);
+  }
+  .notes h2 { font-size: 11px; color: var(--dim); font-weight: 600; letter-spacing: .1em; margin: 0 0 10px; }
+  .notes ul { margin: 0; padding-left: 17px; color: var(--dim); font-size: 12.5px; line-height: 1.95; }
+  .notes li::marker { color: #4b5566; }
+  .notes strong { color: var(--text); font-weight: 600; }
+  .notes code { color: #b9c4d4; }
+
+  .overlay {
+    position: fixed; inset: 0; z-index: 70; padding: 20px;
+    background: rgba(6, 8, 13, .92);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .overlay[hidden] { display: none; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+    padding: 16px; display: flex; flex-direction: column; gap: 12px;
+    max-width: 94vw; max-height: 94vh;
+  }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 13px; }
+  .card-head span { color: var(--dim); }
+  .card-img {
+    overflow: auto; border-radius: 10px; padding: 14px;
+    display: flex; align-items: center; justify-content: center;
+    background-color: #1d222d;
+    background-image:
+      linear-gradient(45deg, #262d3b 25%, transparent 25%, transparent 75%, #262d3b 75%),
+      linear-gradient(45deg, #262d3b 25%, transparent 25%, transparent 75%, #262d3b 75%);
+    background-size: 20px 20px; background-position: 0 0, 10px 10px;
+  }
+  .card-img img {
+    max-width: min(74vw, 680px); max-height: 60vh;
+    image-rendering: crisp-edges; image-rendering: pixelated; display: block;
+  }
+  .card-foot { display: flex; align-items: center; gap: 14px; font-size: 12px; color: var(--dim); }
+  .card-foot a { color: var(--accent); font-weight: 600; text-decoration: none; }
+  .card-foot a:hover { text-decoration: underline; }
+
+  /* 纯净模式 ?ui=0：给 OBS / iframe 用——去掉全部界面，页面背景透明，只留成品画面 */
+  body.noui { background: transparent; overflow: hidden; }
+  body.noui .app { max-width: none; padding: 0; }
+  body.noui header, body.noui .bottom, body.noui .notes, body.noui .overlay { display: none !important; }
+  body.noui .stage {
+    width: 100vw; height: 100vh; border: 0; border-radius: 0; padding: 0; background: transparent;
+  }
+  body.noui .stage.bg-checker { background-image: none; background-color: transparent; }
+  body.noui #scene { display: none; }
+  body.noui #out { display: block; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>坚果 · 我的头像</h1>
+    <p>在整张 96×54 场景上自由框选</p>
+  </header>
+
+  <div class="layout">
+    <section class="stage" id="stage"><canvas id="scene"></canvas></section>
+    <div class="bottom">
+      <div class="leftcol">
+        <div class="outbox">
+          <canvas id="out"></canvas>
+          <span>成品预览</span>
+        </div>
+        <dl class="outinfo">
+          <dt>取景框</dt><dd id="cropInfo">—</dd>
+          <dt>旋转</dt><dd id="rotInfo">0°</dd>
+          <dt>导出尺寸</dt><dd class="big" id="sizeOut">—</dd>
+        </dl>
+      </div>
+
+      <aside class="panel">
+        <div class="group">
+          <h2>场景</h2>
+          <div class="btns" id="sceneSel"></div>
+        </div>
+        <div class="group">
+          <h2>底色</h2>
+          <div class="btns" id="bg"></div>
+        </div>
+        <div class="group">
+          <h2>取景预设</h2>
+          <div class="btns" id="preset"></div>
+        </div>
+        <div class="group">
+          <h2>旋转</h2>
+          <div class="btns" id="rot"></div>
+          <div class="numrow" style="margin-top:8px">
+            <label for="scale">导出倍数</label>
+            <input type="number" id="scale" min="1" max="64" step="1" value="20">
+            <span class="out" id="scaleOut"></span>
+          </div>
+        </div>
+        <div class="group">
+          <h2>眼神</h2>
+          <div class="btns" id="gaze"></div>
+        </div>
+        <div class="group">
+          <h2>表情</h2>
+          <div class="btns" id="expr"></div>
+        </div>
+        <div class="group">
+          <h2>动作</h2>
+          <div class="btns" id="act"></div>
+        </div>
+        <div class="group">
+          <h2>小动作</h2>
+          <div class="btns" id="auto"></div>
+        </div>
+        <div class="group">
+          <h2>播放 / 导出</h2>
+          <div class="btns">
+            <button id="pause">暂停</button>
+            <button id="download" class="primary">导出 PNG</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <section class="notes">
+      <h2>使用说明</h2>
+      <ul>
+        <li><strong>取景台</strong>：拖动青色方框移动取景范围，拖 8 个角/边手柄拉伸，点空白处重新框选。框内 = 导出内容，框外会被忽略。</li>
+        <li><strong>右侧面板</strong>：切换场景、底色、取景预设、旋转、眼神、表情、动作与小动作，每种表情自带对应的气泡。</li>
+        <li><strong>成品预览</strong>（左侧）就是当前取景结果；「导出 PNG」按设定的倍数输出。</li>
+        <li><strong>快捷键</strong>：<kbd>1</kbd>–<kbd>5</kbd> 眼神 · <kbd>空格</kbd> 说话 · <kbd>T</kbd> 敲代码 · <kbd>K</kbd> 思考 · <kbd>I</kbd> 待机 · <kbd>P</kbd> 暂停</li>
+        <li><strong>网址参数</strong>：<code>?scene=&amp;bg=&amp;expression=&amp;action=&amp;gaze=&amp;rot=&amp;crop=x,y,w,h&amp;scale=</code>；加 <code>ui=0</code> 进入无界面纯净模式（背景透明），可直接当 OBS 浏览器源用。</li>
+        <li><strong>程序调用</strong>：浏览器控制台里 <code>jianguo.set({ scene:'cafe', action:'talk' })</code>，完整接口见仓库 README。</li>
+      </ul>
+    </section>
+  </div>
+</div>
+<div class="overlay" id="exportBox" hidden>
+  <div class="card">
+    <div class="card-head">
+      <span id="exportTitle"></span>
+      <button id="exportClose">关闭</button>
+    </div>
+    <div class="card-img"><img id="exportImg" alt="导出预览"></div>
+    <div class="card-foot">
+      <a id="exportLink" download>保存图片</a>
+      <span>没自动下载的话，点上面的链接，或右键图片另存为</span>
+    </div>
+  </div>
+</div>
+
+<script>
+/*SPRITE-BEGIN*/
+const W = 96, H = 54; // 整张场景 96×54
+
+// 形象用色（字符画里的字符）
+const PAL = {
+  o: '#5b4516', b: '#d2a743', l: '#e6c35e', L: '#f5dc8e', B: '#ab8228', x: '#8a641c', // 坚果
+  m: '#5c1f1c', r: '#e06c6c', w: '#ffffff', k: '#16181d', v: '#e88b7a',             // 嘴 / 眼 / 腮红
+  c: '#e8963c', d: '#b86a22', e: '#5a3410', p: '#f2a0a0'                             // 猫
+};
+
+// 场景用色
+const C = {
+  wallTop: '#141824', wall: '#181c2a',
+  glow1: '#1b2030', glow2: '#1f2537', glow3: '#252c41',
+  monLine: '#0f1219', bezel: '#2c3243', screen: '#0c1726', titlebar: '#182233', tab: '#3b4a66', tabDim: '#243047',
+  gutter: '#101d2e', lineNo: '#3a4c68', statusbar: '#141d2e', track: '#0f1a2b', thumb: '#2c3a55',
+  dotR: '#ff5f57', dotY: '#febc2e', dotG: '#28c840', led: '#4ade80', cursor: '#e2e8f0', build: '#2dd4bf',
+  frame: '#2a3042', glass: '#0d1530', sky: '#101a3a', star: '#c9d6ff', moon: '#f5e6a8', moonDim: '#d9c98a',
+  city: '#141c38', cityLit: '#f2c14e', sill: '#3a4257',
+  clockRim: '#0f1219', clockFace: '#d5dbe6', hand: '#16181d', tick: '#8b96a8', second: '#e2574c',
+  shelf: '#5a4030',
+  deskEdge: '#96693f', deskTop: '#7a5636', deskFront: '#4e3626', deskShadow: '#3a281c', drawer: '#5f4330', knob: '#c9a36a',
+  keyBase: '#7d8794', keyCap: '#dfe5ee', keyLit: '#2dd4bf', glowLine: '#1f9d8c',
+  mug: '#eef2f7', mugShade: '#c3ccd8', mugLine: '#9aa5b5', coffee: '#5c3a21', steam: '#8fa3b8', steamDim: '#5d6f86',
+  pot: '#b5543c', potRim: '#c96a4e', leaf1: '#3fae5a', leaf2: '#2f8f48', leaf3: '#57c26f',
+  duck: '#f2c14e', beak: '#e2574c',
+  dust: '#2b3550'
+};
+const CODE_COLORS = ['#4ade80', '#38bdf8', '#fbbf24', '#f472b6', '#a78bfa', '#fb923c', '#e2e8f0'];
+const BOOKS = [[83, 15, 2, 5, '#e2574c'], [85, 16, 2, 4, '#3b82c4'], [87, 15, 1, 5, '#f2c14e'],
+  [88, 17, 2, 3, '#4ade80'], [90, 15, 3, 5, '#a78bfa'], [93, 16, 1, 4, '#c9d1dc']];
+
+// 按每行 [左, 右] 的范围生成圆角形体的字符画；x0 是左侧留白基准
+function shapeRows(ranges, x0, cs) {
+  const n = ranges.length;
+  const c = Object.assign({
+    edge: 'o', fill: 'b', light: 'l', shade: 'B', seam: 'x',
+    seamFrom: 1, seamTo: n - 2, hi: null, patch: null, bottomShade: 2, lightCols: 2
+  }, cs);
+  return ranges.map(([a, b], i) => {
+    let s = '.'.repeat(a - x0);
+    for (let x = a; x <= b; x++) {
+      let ch = c.fill;
+      if (i === 0 || i === n - 1 || x === a || x === b) ch = c.edge;
+      else if (c.seam && x === a + 1 && i >= c.seamFrom && i <= c.seamTo) ch = c.seam;
+      else if (c.hi && (x === c.hi[0] || x === c.hi[0] + 1) && (i === c.hi[1] || i === c.hi[1] + 1)) ch = 'L';
+      else if (c.patch && (x === c.patch[0] || x === c.patch[0] + 1) && (i === c.patch[1] || i === c.patch[1] + 1)) ch = c.shade;
+      else if (c.shade && (x >= b - 1 || i >= n - 1 - c.bottomShade)) ch = c.shade;
+      else if (c.light && x >= a + 2 && x <= a + 1 + c.lightCols) ch = c.light;
+      s += ch;
+    }
+    return s;
+  });
+}
+
+// 高坚果身体：36 行 × 最宽 16 列 —— 上方圆润的"头瓣"，中间收腰，下方"身体瓣"
+// 行 0-15 头瓣（最宽 16）｜行 16-19 收腰（10）｜行 20-35 身体瓣（最宽 16）
+const BASE = [
+  [12, 19], [11, 20], [10, 21], [9, 22], [9, 22],
+  [8, 23], [8, 23], [8, 23], [8, 23], [8, 23], [8, 23],
+  [9, 22], [9, 22],
+  [10, 21], [10, 21], [10, 21],
+  [11, 20], [11, 20], [11, 20],
+  [10, 21], [10, 21],
+  [9, 22], [9, 22],
+  [8, 23], [8, 23], [8, 23], [8, 23], [8, 23], [8, 23],
+  [9, 22], [9, 22],
+  [10, 21], [10, 21],
+  [11, 20], [11, 20], [12, 19]
+];
+// x0 = 0：行内第 0 列对应 sprite 坐标 0，身体落在 CH.x+8 .. CH.x+23
+const BODY_ROWS = shapeRows(BASE, 0, { hi: [9, 24], patch: [21, 25], seamFrom: 4, seamTo: 33 });
+
+// 形象在场景里的位置：身体实际占 x 40..55、y 10..45（桌面在 y40，会挡住下半身）
+const CH = { x: 32, y: 10 };
+const EX = CH.x + 10, EX2 = CH.x + 17, EY = CH.y + 6;  // 两只眼睛的左上角（各 5 宽，中间空 2）
+const MX = CH.x + 13, MY = CH.y + 12;                   // 嘴（在眼睛下方 1 行起）
+
+const EYES = {
+  open:   ['.www.', 'wwwww', 'wwwww', 'wwwww', '.www.'],
+  wide:   ['wwwww', 'wwwww', 'wwwww', 'wwwww', 'wwwww', 'wwwww'],
+  half:   ['.....', 'kkkkk', 'wwwww', 'wwwww', 'wwwww'],
+  closed: ['.....', '.kkk.', '.....', '.....', '.....'],
+  happy:  ['.....', '.kkk.', 'k...k', '.....', '.....']
+};
+// 瞳孔 3×3 在 5×5 眼白里的左上角位置；front 时四周各留 1 列白，真正居中
+const PUPIL = { front: [1, 1], left: [0, 1], right: [2, 1], up: [1, 0], down: [1, 2] };
+
+const MOUTHS = {
+  flat:   ['......', '.mmmm.', '......'],
+  smile:  ['m....m', '.mmmm.', '......'],
+  grin:   ['m....m', '.mwwm.', '.mmmm.'],
+  small:  ['......', '.mmmm.', '..mm..'],
+  medium: ['......', '.mmmm.', '.mmmm.'],
+  wide:   ['.mmmm.', '.mwwm.', '.mrrrm.'],
+  laugh:  ['m....m', '.mwwm.', 'mmmmmm'],
+  o:      ['..mm..', '.m..m.', '..mm..'],
+  wavy:   ['......', 'm.m.m.', '......'],
+  yawn:   ['......', '.mmmm.', '.m..m.']
+};
+
+// 表情 → 眼睛 / 眉毛 / 嘴 / 头顶气泡里的符号
+const EXPR = {
+  neutral:   { eye: 'open',   brow: 'neutral',  mouth: 'flat' },
+  smile:     { eye: 'open',   brow: 'relaxed',  mouth: 'smile', emote: ['♪'] },
+  laugh:     { eye: 'happy',  brow: 'relaxed',  mouth: 'laugh', emote: ['♪', '♪'] },
+  surprised: { eye: 'wide',   brow: 'raised',   mouth: 'o',     emote: ['!', '!'] },
+  confused:  { eye: 'open',   brow: 'confused', mouth: 'wavy',  emote: ['?', '?'] },
+  focus:     { eye: 'open',   brow: 'stern',    mouth: 'flat',  emote: ['.', '.', '.'] },
+  sleepy:    { eye: 'half',   brow: 'relaxed',  mouth: 'flat',  emote: ['z', 'Z'] },
+  wink:      { eyeL: 'closed', eyeR: 'open',    brow: 'relaxed', mouth: 'smile', emote: ['♥'] }
+};
+
+// 说话节奏：[口型, 持续毫秒]
+const TALK = [
+  ['flat', 350], ['small', 110], ['medium', 130], ['wide', 150], ['medium', 120], ['small', 110],
+  ['flat', 420], ['small', 100], ['medium', 140], ['wide', 160], ['wide', 120], ['medium', 130], ['small', 100],
+  ['flat', 650], ['medium', 120], ['small', 110], ['flat', 900]
+];
+
+// 气泡符号（'.' 透明 / 'w' 墨色），统一 5 行高
+const GLYPHS = {
+  '?': ['.www.', 'w...w', '....w', '..ww.', '..w..'],
+  '!': ['.w.', '.w.', '.w.', '...', '.w.'],
+  '.': ['.', '.', 'w', '.', '.'],
+  'Z': ['wwwww', '....w', '...w.', '..w..', 'wwwww'],
+  'z': ['www.', '..w.', 'www.', '.....', '.....'],
+  '♪': ['..ww.', '..ww.', '.ww..', '..w..', '.ww..'],
+  '♥': ['.w.w.', 'wwwww', 'wwwww', '.www.', '..w..'],
+  'b': ['.www.', 'w...w', 'wwwww', '.www.', '..w..']
+};
+
+// 说话时喷出来的 3×5 字符（'#' 墨色）
+const FONT3 = {
+  '!': ['.#.', '.#.', '.#.', '...', '.#.'],
+  '?': ['.#.', '#.#', '..#', '...', '.#.'],
+  '.': ['...', '...', '...', '...', '.#.'],
+  ',': ['...', '...', '...', '.#.', '#..'],
+  ':': ['...', '.#.', '...', '.#.', '...'],
+  ';': ['...', '.#.', '...', '.#.', '#..'],
+  '*': ['#.#', '.#.', '#.#', '...', '...'],
+  '+': ['...', '.#.', '###', '.#.', '...'],
+  '=': ['...', '###', '...', '###', '...'],
+  '#': ['#.#', '###', '#.#', '###', '#.#'],
+  '%': ['#.#', '..#', '.#.', '#..', '#.#'],
+  '^': ['.#.', '#.#', '...', '...', '...'],
+  '~': ['...', '.##', '#..', '..#', '...'],
+  '_': ['...', '...', '...', '...', '###'],
+  '|': ['.#.', '.#.', '.#.', '.#.', '.#.'],
+  '<': ['..#', '.#.', '#..', '.#.', '..#'],
+  '>': ['#..', '.#.', '..#', '.#.', '#..'],
+  '/': ['..#', '..#', '.#.', '#..', '#..'],
+  '{': ['..#', '.#.', '.#.', '.#.', '..#'],
+  '}': ['#..', '.#.', '.#.', '.#.', '#..'],
+  '-': ['...', '...', '###', '...', '...']
+};
+const SPRAY = ['!', '?', '#', '{', '}', '<', '>', '/', '*', '+', '=', ';', ':', '.', '^', '%', '_', '|'];
+
+// 桌上的猫（16×8）
+const CAT = [
+  '.o...o.........',
+  '.cco.cco.......',
+  'occcccccco.....',
+  'occccccccoo....',
+  'occkkckkcco....',
+  'occccpcccccdco.',
+  '.occcccccccddo.',
+  '..ooooooooooo..'
+];
+const DUCK = ['..y..', '.ykyo', '.yyy.', 'yyyyy', '.yyy.'];
+
+// 场景几何
+const MON = { x: 16, y: 2, w: 64, h: 35 };
+const SCREEN = { x: 18, y: 4, w: 60, h: 31 };
+const CODE = { x: 22, y: 7, w: 54, rows: 13, lineH: 2 };
+const STARS = [[3, 6, 0, 1800], [5, 8, 600, 2400], [4, 10, 1200, 2000], [6, 7, 300, 1600], [10, 11, 900, 2200],
+  [3, 13, 1500, 2600], [5, 14, 400, 1900], [10, 14, 100, 2100]];
+const STEAM = [[[0, 0], [2, -1], [1, -2]], [[1, 0], [0, -1], [2, -2]], [[2, 0], [1, -1], [0, -2]]];
+const DUST = Array.from({ length: 10 }, (_, i) => ({ x: 22 + (i * 17) % 52, y: 10 + (i * 13) % 26, ph: i * 1.7 }));
+
+// 桌面：桌面前沿在 y = DESK，桌面上的东西画在人物前面
+const DESK = 40;
+const KEY_TOP = DESK - 4;   // 键盘顶部
+/*SPRITE-END*/
+
+// ---------- 像素缓冲 ----------
+const px = new Array(W * H).fill(null);
+const put = (x, y, c) => { if (x >= 0 && x < W && y >= 0 && y < H) px[y * W + x] = c; };
+const rect = (x, y, w, h, c) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) put(x + i, y + j, c); };
+const drawRows = (rows, x, y, colorOf) => rows.forEach((row, j) => [...row].forEach((ch, i) => {
+  if (ch === '.') return;
+  const c = colorOf ? colorOf(ch) : PAL[ch];
+  if (c) put(x + i, y + j, c);
+}));
+const lighten = (hex, k) => {
+  const n = parseInt(hex.slice(1), 16);
+  const f = v => Math.min(255, Math.round(v + (255 - v) * k));
+  return '#' + ((1 << 24) | (f(n >> 16 & 255) << 16) | (f(n >> 8 & 255) << 8) | f(n & 255)).toString(16).slice(1);
+};
+
+// ---------- 场景调色板 ----------
+const SC = {
+  // 清晨书房
+  dawnWallTop: '#e6d6bc', dawnWall: '#dcc8a6', dawnFrame: '#9a8468',
+  dawnSky: '#bcd9ee', dawnCloud: '#ffffff', dawnSun: '#ffe08a', dawnBird: '#5c6a7a',
+  // 黄昏
+  duskWallTop: '#a86f55', duskWall: '#c08a63', duskFrame: '#6f4a38',
+  duskSky1: '#ffc06b', duskSky2: '#ff7f66', duskSky3: '#7a5596',
+  duskSun: '#fff3bd', duskCity: '#5b3f5c', duskBird: '#4a3346',
+  // 雨天咖啡馆
+  cafeWallTop: '#2c1e18', cafeWall: '#3d2b21', cafeFrame: '#5a4030',
+  cafeGlass: '#1b2732', cafeLamp: '#ffce7d',
+  cafeCity: '#3a2e24', cafeLight: '#ffb45c', rain: '#8fb6d8',
+  cafeTable: '#6d4526', cafeTableEdge: '#8a5a33', cafeTableFront: '#3f2716',
+  latte: '#d8b184', cream: '#f6e7cf', candle: '#ffd27a', candleWax: '#efe3cc',
+  // 直播间
+  liveWallTop: '#1b1324', liveWall: '#2b1f38', liveCurtain: '#332444',
+  liveRing: '#ffe6c0', liveGlow: '#4d3a58', neonPink: '#ff5f9e', neonCyan: '#57e8ff',
+  micBody: '#3c4250', micHead: '#5a6274', tripod: '#232833', camBody: '#2f3746',
+  chat: '#e6e9ef', heart: '#ff6b8a', liveDesk: '#2b2233', liveDeskEdge: '#3f3252',
+  beer: '#e0a13c', beerFoam: '#f6e2b8',
+  // 冬夜暖气片
+  wWallTop: '#151a2a', wWall: '#1d2436', wFrame: '#3d4761',
+  wSky1: '#0a1024', wSky2: '#17213e', snow: '#e8f0ff', frost: '#a8c8e8',
+  farLight: '#f2c14e', rad: '#c4cddb', radShade: '#99a3b5', radPipe: '#78839a',
+  wGlow: '#33304a', fairy: '#ffd28a', wFloor: '#3b2c22',
+  blanket: '#7b6396', blanketHi: '#9379ae', blanketLo: '#6a5484',
+  cocoa: '#6b4226',
+  // 便利店夜班
+  stCeil: '#d3dde6', stWall: '#eef2f6', stFlu: '#fbfdff', stFluDim: '#e4ecf4',
+  stShelf: '#c5d0d9', stShelfLo: '#a9b5c0', stGoods: ['#e2574c', '#3b82c4', '#f2c14e', '#4ade80', '#a78bfa', '#fb923c'],
+  stFloor: '#e7ebef', stFloorLo: '#d2d9df', stGlass: '#16203a', stStreet: '#2a3a5c',
+  stLamp: '#ffe6a8', stCounter: '#eef1f5', stCounterHi: '#ffffff', stCounterFront: '#b4bec8',
+  stPos: '#39404a', stPosScreen: '#5ad1a0', stBasket: '#3f7fbf'
+};
+
+// ---------- 状态 ----------
+const state = {
+  scene: 'night', bg: 'scene',
+  gaze: 'front', expression: 'neutral', action: 'idle',
+  autoBlink: true, autoIdle: true,
+  crop: { x: 29, y: 9, w: 38, h: 38 },
+  rot: 0,
+  scale: 20, paused: false,
+  // ---- 编程层：外部程序可以覆盖这几项 ----
+  mouth: null,     // 0..1 连续口型开合（外部按音频包络驱动）；null = 用表情自带口型
+  viseme: null,    // 'A'|'E'|'I'|'O'|'U'|'M'… 音素口型，设定后换算成 mouth
+  pupil: null,     // {x:-1..1, y:-1..1} 连续瞳孔偏移；null = 用 gaze 表
+  bubble: null,    // ['?','?'] 手动指定气泡符号；null = 用表情默认
+  mirror: false,   // 水平镜像
+  speed: 1         // 动画速度倍率
+};
+// 常见音素 → 口型开合度
+const VISEME = {
+  A: 1.00, E: 0.55, I: 0.30, O: 0.80, U: 0.45, Y: 0.35,
+  M: 0.00, B: 0.00, P: 0.00, F: 0.18, V: 0.22, W: 0.35,
+  L: 0.50, S: 0.38, Z: 0.38, T: 0.32, D: 0.35, N: 0.42,
+  NG: 0.45, R: 0.50, CH: 0.40, SH: 0.40, H: 0.48, REST: 0.00
+};
+const ACTION_DEFAULT = {
+  idle: ['front', 'neutral'], talk: ['front', 'neutral'], type: ['down', 'focus'], think: ['up', 'confused'],
+  eat: ['down', 'neutral'], sleep: ['front', 'sleepy'], dance: ['front', 'laugh']
+};
+const TALK_KEEPS = ['neutral', 'smile', 'laugh'];
+
+let clock = 0;
+const talk = { i: 0, left: TALK[0][1] };
+const blink = { left: 2600, closed: 0 };
+const wander = { left: 3000, hold: 0, temp: null };
+const keys = [];
+let exprSince = 0;
+let yawnAt = 0;
+let timeline = null;      // 程序编排的时间轴
+let exporting = false;    // 正在逐帧导出（主循环暂停推进时钟）
+
+// ---------- 事件（供外部程序订阅） ----------
+const listeners = { change: [], frame: [], error: [] };
+function emit(ev, data) {
+  const arr = listeners[ev];
+  if (!arr) return;
+  for (const fn of arr.slice()) {
+    try { fn(data); } catch (e) { console.error('[jianguo] listener error', e); }
+  }
+}
+function on(ev, fn) {
+  (listeners[ev] = listeners[ev] || []).push(fn);
+  return () => off(ev, fn);
+}
+function off(ev, fn) {
+  const arr = listeners[ev];
+  if (!arr) return;
+  const i = arr.indexOf(fn);
+  if (i >= 0) arr.splice(i, 1);
+}
+
+function setState(patch) {
+  const prevExpr = state.expression;
+  const prevAction = state.action;
+  Object.assign(state, patch);
+  if (patch.crop) state.crop = Object.assign({ x: 0, y: 0, w: W, h: H }, patch.crop);
+  if (patch.action && patch.action !== prevAction) {
+    const d = ACTION_DEFAULT[state.action];
+    if (d) {
+      if (!patch.gaze) state.gaze = d[0];
+      if (!patch.expression) {
+        const keep = state.action === 'talk' && TALK_KEEPS.includes(prevExpr);
+        state.expression = keep ? prevExpr : d[1];
+      }
+    }
+    exprSince = clock;
+  }
+  if (patch.expression && patch.expression !== prevExpr) exprSince = clock;
+  if (patch.expression || patch.action) yawnAt = clock + 3000;
+  // 音素口型 → 连续开合度
+  if (patch.viseme !== undefined) {
+    const v = patch.viseme;
+    if (v === null) { state.viseme = null; }
+    else if (VISEME[v] !== undefined) { state.viseme = v; state.mouth = VISEME[v]; }
+    else { state.viseme = null; emit('error', { message: '未知音素: ' + v }); }
+  }
+  if (patch.mouth !== undefined) {
+    state.mouth = patch.mouth === null ? null : Math.max(0, Math.min(1, Number(patch.mouth) || 0));
+    if (state.mouth !== null) state.viseme = null;
+  }
+  if (patch.pupil !== undefined) {
+    state.pupil = patch.pupil === null ? null : {
+      x: Math.max(-1, Math.min(1, Number(patch.pupil.x) || 0)),
+      y: Math.max(-1, Math.min(1, Number(patch.pupil.y) || 0))
+    };
+  }
+  if (patch.bubble !== undefined) state.bubble = patch.bubble === null ? null : patch.bubble.slice();
+  if (patch.speed !== undefined) state.speed = Math.max(0.1, Math.min(4, Number(patch.speed) || 1));
+  emit('change', getState());
+}
+
+function getState() {
+  return Object.assign({}, state, { crop: Object.assign({}, state.crop) });
+}
+
+// ---------- 屏幕上的代码 ----------
+let seed = 20261207;
+const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+let indent = 1;
+function makeLine() {
+  const segs = [];
+  let x = indent * 2;
+  const count = 3 + Math.floor(rnd() * 4);
+  for (let k = 0; k < count; k++) {
+    const len = 3 + Math.floor(rnd() * 8);
+    if (x + len > CODE.w - 1) break;
+    segs.push({ x, len, color: CODE_COLORS[Math.floor(rnd() * CODE_COLORS.length)] });
+    x += len + 1;
+  }
+  const r = rnd();
+  if (r < 0.3) indent = Math.min(4, indent + 1);
+  else if (r < 0.55) indent = Math.max(0, indent - 1);
+  return segs;
+}
+const lineWidth = segs => segs.length ? segs[segs.length - 1].x + segs[segs.length - 1].len : 0;
+const code = { lines: [], typed: 0, scroll: 0, phase: 'wait', wait: 900, acc: 0, count: 0 };
+for (let i = 0; i < CODE.rows; i++) code.lines.push(makeLine());
+code.typed = lineWidth(code.lines[code.lines.length - 1]);
+
+function updateCode(dt) {
+  const last = code.lines[code.lines.length - 1];
+  const step = state.action === 'type' ? 14 : 35;
+  if (code.phase === 'typing') {
+    code.acc += dt;
+    while (code.acc >= step && code.typed < lineWidth(last)) { code.acc -= step; code.typed++; }
+    if (code.typed >= lineWidth(last)) { code.phase = 'wait'; code.wait = state.action === 'type' ? 260 : 520; }
+  } else if (code.phase === 'wait') {
+    code.wait -= dt;
+    if (code.wait <= 0) { code.phase = 'scroll'; code.wait = 0; }
+  } else {
+    code.wait += dt;
+    if (code.wait >= 80) {
+      code.wait = 0;
+      code.scroll++;
+      if (code.scroll >= CODE.lineH) {
+        code.scroll = 0;
+        code.lines.shift();
+        code.lines.push(makeLine());
+        code.typed = 0;
+        code.phase = 'typing';
+        code.acc = 0;
+        code.count++;
+      }
+    }
+  }
+}
+
+function drawCode() {
+  const last = code.lines.length - 1;
+  const top = SCREEN.y + 2, bottom = SCREEN.y + SCREEN.h - 3;
+  code.lines.forEach((segs, i) => {
+    const row = CODE.y + i * CODE.lineH - code.scroll;
+    if (row < top || row > bottom) return;
+    rect(SCREEN.x + 1, row, 2, 1, C.lineNo);
+    const limit = i === last ? code.typed : Infinity;
+    for (const s of segs) {
+      const len = Math.min(s.len, limit - s.x);
+      if (len > 0) rect(CODE.x + s.x, row, len, 1, s.color);
+    }
+  });
+  const row = CODE.y + last * CODE.lineH - code.scroll;
+  const typing = code.typed < lineWidth(code.lines[last]);
+  if (typing || clock % 500 < 250) rect(CODE.x + code.typed, row, 1, CODE.lineH, C.cursor);
+}
+
+// ---------- 通用零件（背景层） ----------
+function drawWindow() {                      // 深夜：月亮 + 星星 + 流星 + 城市
+  rect(1, 4, 12, 18, C.frame);
+  rect(2, 5, 10, 16, C.glass);
+  rect(2, 5, 10, 4, C.sky);
+  [[9, 5], [10, 5], [8, 6], [9, 6], [10, 6], [11, 6], [8, 7], [9, 7], [10, 7], [11, 7],
+    [8, 8], [9, 8], [10, 8], [11, 8], [9, 9], [10, 9]].forEach(([x, y]) => put(x, y, C.moon));
+  put(10, 6, C.moonDim); put(11, 8, C.moonDim);
+  for (const [x, y, ph, period] of STARS) {
+    const t = (clock + ph) % period;
+    if (t < period * 0.55) put(x, y, C.star);
+    if (t < 180) { put(x - 1, y, C.star); put(x + 1, y, C.star); put(x, y - 1, C.star); put(x, y + 1, C.star); }
+  }
+  const sh = clock % 9000;
+  if (sh < 400) {
+    const k = Math.floor(sh / 100);
+    put(3 + k * 2, 6 + k, C.star);
+    put(2 + k * 2, 5 + k, C.star);
+  }
+  rect(7, 5, 1, 16, C.frame);
+  rect(2, 12, 10, 1, C.frame);
+  rect(2, 17, 3, 4, C.city);
+  rect(5, 18, 2, 3, C.city);
+  rect(8, 16, 4, 5, C.city);
+  put(3, 18, C.cityLit);
+  put(9, 17, C.cityLit);
+  if (clock % 5000 > 2500) put(10, 19, C.cityLit);
+  rect(0, 22, 14, 1, C.sill);
+}
+
+function drawClock() {
+  const rim = ch => (ch === 'k' ? C.clockRim : C.clockFace);
+  drawRows(['..kkkkk..', '.kwwwwwk.', 'kwwwwwwwk', 'kwwwwwwwk', 'kwwwwwwwk', 'kwwwwwwwk', 'kwwwwwwwk', '.kwwwwwk.', '..kkkkk..'], 84, 3, rim);
+  [[88, 4], [91, 7], [88, 10], [85, 7]].forEach(([x, y]) => put(x, y, C.tick));
+  put(87, 6, C.hand); put(86, 5, C.hand);
+  put(89, 6, C.hand); put(90, 5, C.hand);
+  const a = (Math.floor(clock / 1000) % 60) / 60 * Math.PI * 2 - Math.PI / 2;
+  const dx = Math.round(Math.cos(a)), dy = Math.round(Math.sin(a));
+  put(88 + dx, 7 + dy, C.second);
+  put(88 + dx * 2, 7 + dy * 2, C.second);
+}
+
+function drawShelf() {
+  rect(82, 20, 14, 1, C.shelf);
+  for (const [x, y, w, h, c] of BOOKS) {
+    rect(x, y, w, h, c);
+    if (w > 1) rect(x, y + 1, w, 1, lighten(c, 0.45));
+  }
+}
+
+function drawMonitor() {
+  rect(MON.x, MON.y, MON.w, MON.h, C.monLine);
+  rect(MON.x + 1, MON.y + 1, MON.w - 2, MON.h - 2, C.bezel);
+  rect(SCREEN.x, SCREEN.y, SCREEN.w, SCREEN.h, C.screen);
+  rect(SCREEN.x, SCREEN.y, SCREEN.w, 2, C.titlebar);
+  put(SCREEN.x + 2, SCREEN.y + 1, C.dotR);
+  put(SCREEN.x + 4, SCREEN.y + 1, C.dotY);
+  put(SCREEN.x + 6, SCREEN.y + 1, C.dotG);
+  rect(SCREEN.x + 10, SCREEN.y, 12, 2, C.tab);
+  rect(SCREEN.x + 23, SCREEN.y + 1, 9, 1, C.tabDim);
+  rect(SCREEN.x, SCREEN.y + 2, 3, SCREEN.h - 4, C.gutter);
+  const sy = SCREEN.y + SCREEN.h - 2;
+  rect(SCREEN.x, sy, SCREEN.w, 2, C.statusbar);
+  put(SCREEN.x + 2, sy + 1, C.led);
+  rect(SCREEN.x + 4, sy + 1, 7, 1, C.lineNo);
+  rect(66, sy, 10, 1, C.track);
+  const ph = clock % 14000;
+  if (ph < 2500) rect(66, sy, Math.max(1, Math.round(10 * ph / 2500)), 1, C.build);
+  else if (ph < 4500) { put(66, sy, C.led); put(67, sy + 1, C.led); put(68, sy, C.led); }
+  drawCode();
+  rect(SCREEN.x + SCREEN.w - 2, CODE.y, 2, CODE.rows * CODE.lineH, C.track);
+  rect(SCREEN.x + SCREEN.w - 2, CODE.y + (code.count % 18), 2, 6, C.thumb);
+  put(MON.x + MON.w - 4, MON.y + MON.h - 2, C.led);
+}
+
+function drawMonitorStand() {          // 显示器支架，站在桌面上
+  rect(MON.x + 28, MON.y + MON.h - 1, 8, 2, C.bezel);
+  rect(MON.x + 24, DESK - 1, 16, 1, C.monLine);
+}
+
+function drawDust() {
+  for (const d of DUST) {
+    const y = 10 + ((d.y - 10 - clock * 0.0015) % 26 + 26) % 26;
+    const x = d.x + Math.sin(clock * 0.0006 + d.ph) * 2;
+    put(Math.round(x), Math.round(y), C.dust);
+  }
+}
+
+function drawRing(cx, cy, r, color) {
+  for (let y = cy - r; y <= cy + r; y++) {
+    for (let x = cx - r; x <= cx + r; x++) {
+      const dx = x - cx, dy = y - cy;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d <= r + 0.4 && d > r - 1.1) put(x, y, color);
+    }
+  }
+}
+
+// ---------- 通用零件（前景层：桌面上，挡住人物下半身） ----------
+function drawPlant(x0) {
+  const sway = Math.floor(clock / 1300) % 2;
+  rect(x0 + 1, DESK - 9, 5, 3, C.leaf2);
+  rect(x0 + (sway ? 3 : 2), DESK - 11, 3, 2, C.leaf1);
+  put(x0 + (sway ? 4 : 3), DESK - 12, C.leaf3);
+  put(x0, DESK - 9, C.leaf1);
+  put(x0 + 6, DESK - 8, C.leaf1);
+  rect(x0, DESK - 3, 7, 3, C.pot);
+  rect(x0 - 1, DESK - 3, 9, 1, C.potRim);
+}
+
+function drawKeyboard() {
+  rect(39, KEY_TOP, 18, 3, C.keyBase);
+  for (let x = 39; x < 57; x++) {
+    if ((x - 39) % 3 !== 2) { put(x, KEY_TOP, C.keyCap); put(x, KEY_TOP + 1, C.keyCap); }
+  }
+  for (const k of keys) if (k.until > clock) put(k.x, k.y, C.keyLit);
+  rect(39, KEY_TOP + 3, 18, 1, clock % 1600 < 800 ? C.glowLine : C.build);
+}
+
+function drawMug() {
+  rect(60, DESK - 7, 6, 7, C.mugLine);
+  rect(61, DESK - 6, 4, 5, C.mug);
+  rect(62, DESK - 6, 2, 1, C.coffee);
+  rect(64, DESK - 5, 1, 4, C.mugShade);
+  [[66, DESK - 6], [67, DESK - 5], [67, DESK - 4], [67, DESK - 3], [66, DESK - 2]].forEach(([x, y]) => put(x, y, C.mugLine));
+  const f = ((Math.floor(clock / 400) % 3) + 3) % 3;
+  STEAM[f].forEach(([dx, dy], i) => put(62 + dx, DESK - 12 + dy, i === 2 ? C.steamDim : C.steam));
+}
+
+function drawCat() {
+  drawRows(CAT, 70, DESK - 8);
+  if (Math.floor(clock / 2200) % 2) {
+    rect(10, 3, 3, 1, PAL.c);
+    rect(10, 2, 3, 1, PAL.e);
+    put(13, 3, PAL.e);
+  }
+  put(14, 6, PAL.c); put(15, 6, PAL.e); put(14, 7, PAL.e);
+  if (Math.floor(clock / 1500) % 2) { put(14, 5, PAL.c); put(15, 5, PAL.e); }
+}
+
+function drawDuck(x0) {
+  drawRows(DUCK, x0, DESK - 5, ch => (ch === 'y' ? C.duck : ch === 'o' ? C.beak : PAL.k));
+}
+
+// 桌子（前景）：桌沿在 DESK，人物下半身被挡住
+function drawDeskNight() {
+  rect(0, DESK, W, 3, C.deskTop);
+  rect(0, DESK, W, 1, C.deskEdge);
+  rect(0, DESK + 3, W, H - DESK - 3, C.deskFront);
+  rect(0, DESK + 3, W, 1, C.deskShadow);
+  rect(0, H - 2, W, 2, C.deskShadow);
+  rect(30, DESK + 4, 36, 4, C.drawer);
+  rect(31, DESK + 5, 34, 2, C.deskFront);
+  rect(46, DESK + 5, 4, 1, C.knob);
+  [[5, DESK + 1], [6, DESK + 1], [14, DESK + 2], [15, DESK + 2], [88, DESK + 1], [89, DESK + 1], [90, DESK + 1]]
+    .forEach(([x, y]) => put(x, y, C.deskEdge));
+}
+
+// ---------- 场景：深夜工位 ----------
+const sceneNight = {
+  back() {
+    rect(0, 0, W, 8, C.wallTop);
+    drawWindow(); drawClock(); drawShelf();
+    const pulse = clock % 6000 < 180;
+    rect(MON.x - 3, MON.y - 2, MON.w + 6, MON.h + 4, pulse ? C.glow2 : C.glow1);
+    rect(MON.x - 2, MON.y - 1, MON.w + 4, MON.h + 2, C.glow2);
+    rect(MON.x - 1, MON.y, MON.w + 2, MON.h, C.glow3);
+    drawMonitor();
+    drawMonitorStand();
+    drawDust();
+  },
+  front() {
+    drawDeskNight();
+    drawPlant(21);
+    drawDuck(31);
+    drawKeyboard();
+    drawMug();
+    drawCat();
+  }
+};
+
+// ---------- 场景：清晨书房 ----------
+const sceneDawn = {
+  back() {
+    rect(0, 0, W, 10, SC.dawnWallTop);
+    rect(0, 10, W, 44, SC.dawnWall);
+    rect(1, 4, 15, 17, SC.dawnFrame);
+    rect(2, 5, 13, 15, SC.dawnSky);
+    rect(11, 6, 3, 3, SC.dawnSun);
+    put(12, 5, SC.dawnSun);
+    for (let i = 0; i < 3; i++) {
+      const cx = 3 + ((clock * 0.006 + i * 7) % 18);
+      const cy = 7 + i * 3;
+      rect(Math.round(cx), cy, 4, 1, SC.dawnCloud);
+      rect(Math.round(cx) + 1, cy + 1, 3, 1, SC.dawnCloud);
+    }
+    for (let i = 0; i < 3; i++) {
+      const bx = 3 + ((clock * 0.02 + i * 9) % 22);
+      const by = 6 + i * 2 + (Math.floor(clock / 700 + i) % 2);
+      put(Math.round(bx), by, SC.dawnBird);
+      put(Math.round(bx) + 1, by - 1, SC.dawnBird);
+      put(Math.round(bx) + 2, by, SC.dawnBird);
+    }
+    rect(8, 5, 1, 15, SC.dawnFrame);
+    rect(2, 12, 13, 1, SC.dawnFrame);
+    rect(0, 21, 16, 1, SC.dawnFrame);
+    rect(83, 6, 10, 9, SC.dawnFrame);
+    rect(84, 7, 8, 7, '#e9dcc4');
+    rect(85, 9, 6, 4, '#a8c48a');
+    rect(86, 8, 1, 4, '#6f8f52');
+    rect(89, 10, 1, 2, '#6f8f52');
+    // 台灯
+    const lamp = Math.floor(clock / 900) % 2;
+    rect(87, 26, 1, 13, '#6b7280');
+    rect(84, 25, 6, 1, '#6b7280');
+    rect(84, 23, 6, 2, lamp ? '#e0a33c' : '#d29a3c');
+    rect(85, 25, 4, 1, '#f5d78a');
+    for (let i = 0; i < 9; i++) put(84 + (i % 4), 27 + i, lamp ? '#f2d79a' : '#e5c887');
+    // 显示器（亮屏）
+    rect(MON.x, MON.y, MON.w, MON.h, '#33383f');
+    rect(MON.x + 1, MON.y + 1, MON.w - 2, MON.h - 2, '#454b54');
+    rect(SCREEN.x, SCREEN.y, SCREEN.w, SCREEN.h, '#dbe3ec');
+    rect(SCREEN.x, SCREEN.y, SCREEN.w, 2, '#c3ccd8');
+    put(SCREEN.x + 2, SCREEN.y + 1, C.dotR);
+    put(SCREEN.x + 4, SCREEN.y + 1, C.dotY);
+    put(SCREEN.x + 6, SCREEN.y + 1, C.dotG);
+    rect(SCREEN.x, SCREEN.y + 2, 3, SCREEN.h - 4, '#ccd5e0');
+    for (let i = 0; i < 9; i++) {
+      const y = 8 + i * 2;
+      rect(SCREEN.x + 5, y, 8 + (i * 5) % 20, 1, i % 3 ? '#5b7f9c' : '#7d9ab4');
+      if (i % 3 === 0) rect(SCREEN.x + 38, y, 11, 1, '#a8894f');
+    }
+    rect(SCREEN.x, SCREEN.y + SCREEN.h - 2, SCREEN.w, 2, '#dde3ea');
+    put(MON.x + MON.w - 4, MON.y + MON.h - 2, C.led);
+  },
+  front() {
+    rect(0, DESK, W, 3, '#c39a63');
+    rect(0, DESK, W, 1, '#dcb782');
+    rect(0, DESK + 3, W, H - DESK - 3, '#9a7346');
+    rect(0, DESK + 3, W, 1, '#7d5c38');
+    rect(0, H - 2, W, 2, '#7d5c38');
+    rect(30, DESK + 4, 36, 4, '#b08a58');
+    rect(31, DESK + 5, 34, 2, '#9a7346');
+    rect(46, DESK + 5, 4, 1, '#e0c08a');
+    // 台灯底座
+    rect(83, DESK - 1, 9, 1, '#6b7280');
+    // 一叠文件
+    rect(17, DESK - 5, 9, 3, '#f2f0e8');
+    rect(18, DESK - 6, 8, 1, '#ffffff');
+    rect(18, DESK - 4, 5, 1, '#b9c2cc');
+    // 玻璃牛奶
+    rect(26, DESK - 7, 4, 5, '#dfe8ef');
+    rect(27, DESK - 6, 2, 3, '#fdf6e6');
+    rect(26, DESK - 7, 4, 1, '#ffffff');
+    drawPlant(21);
+    drawDuck(31);
+    drawKeyboard();
+    drawCat();
+  }
+};
+
+// ---------- 场景：黄昏工位 ----------
+const sceneDusk = {
+  back() {
+    rect(0, 0, W, 10, SC.duskWallTop);
+    rect(0, 10, W, 44, SC.duskWall);
+    rect(1, 4, 15, 17, SC.duskFrame);
+    rect(2, 5, 13, 15, SC.duskSky1);
+    rect(2, 10, 13, 4, SC.duskSky2);
+    rect(2, 14, 13, 6, SC.duskSky3);
+    rect(10, 13, 3, 3, SC.duskSun);
+    rect(11, 12, 1, 1, SC.duskSun);
+    for (let i = 0; i < 3; i++) {
+      const cx = 3 + ((clock * 0.004 + i * 8) % 20);
+      rect(Math.round(cx), 9 + i, 5, 1, '#ffb98a');
+      rect(Math.round(cx) + 2, 10 + i, 4, 1, '#ff9f7a');
+    }
+    for (let i = 0; i < 2; i++) {
+      const bx = 5 + ((clock * 0.018 + i * 11) % 20);
+      const by = 8 + i * 2;
+      put(Math.round(bx), by, SC.duskBird);
+      put(Math.round(bx) + 1, by - 1, SC.duskBird);
+      put(Math.round(bx) + 2, by, SC.duskBird);
+    }
+    rect(2, 16, 3, 4, SC.duskCity);
+    rect(5, 17, 2, 3, SC.duskCity);
+    rect(8, 16, 4, 4, SC.duskCity);
+    put(9, 17, '#ffcf7a');
+    rect(7, 5, 1, 15, SC.duskFrame);
+    rect(2, 12, 13, 1, SC.duskFrame);
+    rect(0, 21, 16, 1, SC.duskFrame);
+    drawClock();
+    rect(MON.x, MON.y, MON.w, MON.h, '#2b2119');
+    rect(MON.x + 1, MON.y + 1, MON.w - 2, MON.h - 2, '#3a2c22');
+    rect(SCREEN.x, SCREEN.y, SCREEN.w, SCREEN.h, '#1a1f2b');
+    rect(SCREEN.x, SCREEN.y, SCREEN.w, 2, '#2b2a33');
+    put(SCREEN.x + 2, SCREEN.y + 1, C.dotR);
+    put(SCREEN.x + 4, SCREEN.y + 1, C.dotY);
+    put(SCREEN.x + 6, SCREEN.y + 1, C.dotG);
+    drawCode();
+    rect(SCREEN.x, SCREEN.y + SCREEN.h - 2, SCREEN.w, 2, '#221f2b');
+    put(MON.x + MON.w - 4, MON.y + MON.h - 2, '#ffb45c');
+  },
+  front() {
+    rect(0, DESK, W, 3, '#9a6338');
+    rect(0, DESK, W, 1, '#b87c48');
+    rect(0, DESK + 3, W, H - DESK - 3, '#6b3f24');
+    rect(0, DESK + 3, W, 1, '#4e2c19');
+    rect(0, H - 2, W, 2, '#4e2c19');
+    // 啤酒罐
+    rect(26, DESK - 7, 5, 6, SC.beer);
+    rect(26, DESK - 7, 5, 1, SC.beerFoam);
+    rect(27, DESK - 5, 3, 1, '#f6e2b8');
+    if (clock % 900 < 300) put(28, DESK - 9, '#f6e2b8');
+    drawPlant(21);
+    drawDuck(31);
+    drawKeyboard();
+    drawMug();
+  }
+};
+
+// ---------- 场景：雨天咖啡馆 ----------
+const sceneCafe = {
+  back() {
+    rect(0, 0, W, 12, SC.cafeWallTop);
+    rect(0, 12, W, 42, SC.cafeWall);
+    rect(0, 22, W, 1, '#4a342a');
+    for (const lx of [8, 46]) {
+      rect(lx + 3, 0, 1, 7, '#3a2a20');
+      rect(lx, 7, 8, 1, '#3a2a20');
+      rect(lx + 1, 8, 6, 2, '#6b4a33');
+      rect(lx + 2, 10, 4, 1, SC.cafeLamp);
+      rect(lx + 1, 11, 6, 1, '#4a3428');
+      rect(lx, 12, 8, 1, '#463126');
+      rect(lx - 1, 13, 10, 1, '#412e24');
+    }
+    rect(60, 3, 24, 20, SC.cafeFrame);
+    rect(61, 4, 22, 18, SC.cafeGlass);
+    for (let i = 0; i < 5; i++) {
+      const lx = 62 + i * 4;
+      const ly = 5 + ((clock * 0.02 + i * 7) % 16);
+      put(lx, ly, SC.cafeLight);
+      if (clock % 700 + i * 90 < 400) { put(lx, ly + 1, SC.cafeLight); put(lx + 1, ly + 1, '#ffd9a0'); }
+    }
+    for (let i = 0; i < 16; i++) {
+      const rx = 62 + ((i * 7 + Math.floor(clock * 0.05)) % 20);
+      const ry = 5 + ((i * 5 + Math.floor(clock * 0.35)) % 16);
+      put(rx, ry, SC.rain);
+      put(rx + 1, ry + 1, SC.rain);
+    }
+    rect(71, 4, 1, 18, SC.cafeFrame);
+    rect(61, 12, 22, 1, SC.cafeFrame);
+    rect(60, 23, 24, 1, SC.cafeFrame);
+    rect(28, 30, 4, 4, '#4a3529');
+    rect(26, 34, 8, 7, '#4a3529');
+  },
+  front() {
+    rect(0, DESK, W, 3, SC.cafeTable);
+    rect(0, DESK, W, 1, SC.cafeTableEdge);
+    rect(0, DESK + 3, W, H - DESK - 3, SC.cafeTableFront);
+    rect(0, DESK + 3, W, 1, '#2f1c10');
+    rect(0, H - 2, W, 2, '#2f1c10');
+    rect(30, DESK + 4, 30, 4, '#5e3b21');
+    rect(31, DESK + 5, 28, 2, SC.cafeTableFront);
+    rect(44, DESK + 5, 3, 1, '#c9a36a');
+    // 笔记本电脑
+    rect(26, DESK - 5, 12, 1, '#3a3f4b');
+    rect(27, DESK - 6, 10, 1, '#4a5060');
+    rect(28, DESK - 7, 8, 1, '#565d6d');
+    // 蜡烛
+    rect(62, DESK - 7, 3, 5, SC.candleWax);
+    rect(63, DESK - 11, 1, 3, SC.candle);
+    put(63, DESK - 12, '#fff2c0');
+    // 拿铁
+    rect(67, DESK - 7, 7, 6, '#efe6d8');
+    rect(68, DESK - 6, 5, 4, SC.latte);
+    rect(69, DESK - 5, 3, 2, SC.cream);
+    rect(70, DESK - 5, 1, 1, '#a87a4c');
+    rect(74, DESK - 5, 1, 3, '#efe6d8');
+    drawPlant(18);
+    drawRows(CAT, 78, DESK - 8);
+  }
+};
+
+// ---------- 场景：直播间（极简黑色卧室） ----------
+const sceneLive = {
+  back() {
+    rect(0, 0, W, 54, '#14161d');
+    rect(0, 0, W, 3, '#0f1116');
+    // 人物身后一圈很淡的补光
+    drawRing(48, 19, 16, '#191d27');
+    drawRing(48, 19, 15, '#202636');
+    // 左侧小窗：夜色 + 月亮 + 窗帘
+    rect(3, 9, 14, 16, '#242936');
+    rect(4, 10, 12, 14, '#0b1020');
+    rect(4, 19, 12, 5, '#121a33');
+    put(11, 13, '#cfd9f2'); put(10, 14, '#cfd9f2'); put(12, 14, '#cfd9f2'); put(11, 15, '#cfd9f2');
+    rect(9, 10, 1, 14, '#242936');
+    rect(2, 7, 2, 20, '#1b1f2b');
+    rect(16, 7, 2, 20, '#1b1f2b');
+    // 右侧床：床头板 + 枕头 + 皱起的被子
+    rect(76, 24, 20, 15, '#2a2f3d');
+    rect(77, 25, 18, 13, '#343b4b');
+    rect(78, 21, 7, 4, '#474f66');
+    rect(86, 21, 7, 4, '#474f66');
+    rect(76, 33, 20, 6, '#363e52');
+    for (let i = 0; i < 20; i += 5) rect(76 + i, 33, 2, 6, '#414963');
+    // 床头小夜灯
+    rect(69, 30, 8, 1, '#333a4e');
+    rect(70, 26, 6, 4, '#434b68');
+    rect(71, 27, 4, 2, '#555f86');
+    for (let i = 0; i < 12; i++) put(70 + (i % 4), 30 + Math.round(i / 4), i % 3 ? '#2a3143' : '#242a39');
+    // 墙脚
+    rect(0, 38, W, 2, '#14171e');
+  },
+  front() {
+    rect(0, DESK, W, 3, '#252935');
+    rect(0, DESK, W, 1, '#343a4a');
+    rect(0, DESK + 3, W, H - DESK - 3, '#191c24');
+    rect(0, DESK + 3, W, 1, '#0f1116');
+    rect(0, H - 2, W, 2, '#0f1116');
+    drawKeyboard();
+    drawMug();
+    drawPlant(14);
+  }
+};
+
+// ---------- 场景：冬夜暖气片 ----------
+const sceneWinter = {
+  back() {
+    rect(0, 0, W, 9, SC.wWallTop);
+    rect(0, 9, W, 45, SC.wWall);
+    // 墙上的小串灯
+    for (let i = 0; i < 13; i++) {
+      const x = 3 + i * 7;
+      const y = 2 + Math.round(Math.sin(i * 0.85) * 2);
+      put(x, y, i % 3 === 0 ? '#fff2cc' : SC.fairy);
+      put(x + 1, y + 1, '#33304a');
+    }
+    // 窗
+    rect(6, 5, 30, 21, SC.wFrame);
+    rect(8, 7, 26, 16, SC.wSky1);
+    rect(8, 17, 26, 6, SC.wSky2);
+    // 远处楼房的灯
+    rect(11, 19, 2, 2, SC.farLight);
+    rect(16, 21, 2, 1, SC.farLight);
+    rect(25, 18, 3, 1, SC.farLight);
+    rect(30, 20, 2, 2, SC.farLight);
+    // 窗棂
+    rect(21, 7, 1, 16, SC.wFrame);
+    rect(8, 16, 26, 1, SC.wFrame);
+    // 玻璃上的霜
+    for (let i = 0; i < 10; i++) {
+      put(9 + (i * 3) % 24, 8 + (i * 5) % 15, SC.frost);
+      put(10 + (i * 5) % 23, 9 + (i * 3) % 14, SC.frost);
+    }
+    // 飘雪
+    for (let i = 0; i < 22; i++) {
+      const sx = 9 + ((i * 11 + Math.floor(clock * 0.012)) % 24);
+      const sy = 7 + ((i * 7 + Math.floor(clock * 0.04)) % 16);
+      put(sx, sy, SC.snow);
+      if (i % 4 === 0) put(sx + 1, sy + 1, '#c3d3ee');
+    }
+    rect(5, 26, 32, 1, '#4d5872');
+    // 暖气烘出的暖光
+    rect(7, 27, 29, 1, '#33304a');
+    rect(10, 28, 23, 1, '#2c2a40');
+    // 暖气片
+    rect(8, 29, 27, 8, SC.rad);
+    for (let x = 9; x < 34; x += 3) rect(x, 30, 2, 6, SC.radShade);
+    rect(8, 29, 27, 1, '#e8eef7');
+    rect(8, 36, 27, 1, SC.radPipe);
+    rect(33, 37, 2, 2, SC.radPipe);
+    put(34, 38, '#606b80');
+    // 地板
+    rect(0, 37, W, 3, SC.wFloor);
+    rect(0, 37, W, 1, '#2b2019');
+    // 墙上的相框
+    rect(78, 8, 14, 12, '#5a4a3a');
+    rect(79, 9, 12, 10, '#e8dcc6');
+    rect(81, 12, 8, 5, '#9fb8c8');
+    rect(83, 14, 4, 3, '#6f8f52');
+    // 墙上海报
+    rect(60, 10, 15, 17, '#3a3f55');
+    rect(61, 11, 13, 15, '#dcd3bd');
+    rect(62, 12, 11, 8, '#2b3550');
+    put(70, 14, '#f0e2a8');
+    put(69, 15, '#f0e2a8'); put(71, 15, '#f0e2a8');
+    rect(63, 19, 3, 1, '#5a6070');
+    rect(63, 21, 9, 1, '#8a7f68');
+    rect(63, 23, 6, 1, '#8a7f68');
+  },
+  front() {
+    // 茶几
+    rect(0, DESK, W, 3, '#7a5638');
+    rect(0, DESK, W, 1, '#9a7048');
+    rect(0, DESK + 3, W, H - DESK - 3, '#4a3324');
+    rect(0, DESK + 3, W, 1, '#33231a');
+    rect(0, H - 2, W, 2, '#33231a');
+    // 搭在桌沿的毛毯（上面一段 + 垂下来的一段）
+    rect(8, DESK - 7, 19, 4, SC.blanket);
+    rect(8, DESK - 8, 19, 1, SC.blanketHi);
+    rect(8, DESK - 3, 19, 4, SC.blanket);
+    rect(8, DESK - 3, 19, 1, SC.blanketHi);
+    for (let i = 0; i < 19; i += 3) rect(8 + i, DESK - 7, 1, 4, SC.blanketLo);
+    for (let i = 0; i < 19; i += 4) rect(8 + i, DESK - 3, 1, 4, SC.blanketLo);
+    for (let i = 0; i < 19; i += 2) rect(8 + i, DESK + 1, 1, 1, SC.blanketLo);
+    // 热可可
+    rect(66, DESK - 7, 6, 7, '#9aa5b5');
+    rect(67, DESK - 6, 4, 5, '#f4efe6');
+    rect(68, DESK - 6, 2, 1, SC.cocoa);
+    rect(70, DESK - 5, 1, 4, '#d9d2c6');
+    [[72, DESK - 6], [73, DESK - 5], [73, DESK - 4], [73, DESK - 3], [72, DESK - 2]].forEach(([x, y]) => put(x, y, '#9aa5b5'));
+    const f = ((Math.floor(clock / 500) % 3) + 3) % 3;
+    STEAM[f].forEach(([dx, dy], i) => put(68 + dx, DESK - 12 + dy, i === 2 ? '#5d6f86' : '#8fa3b8'));
+    // 一摞书
+    rect(79, DESK - 4, 11, 4, '#8a5a3b');
+    rect(79, DESK - 4, 11, 1, '#a8734d');
+    rect(80, DESK - 3, 9, 1, '#e8e2d4');
+    rect(80, DESK - 2, 6, 1, '#b9c2cc');
+  }
+};
+
+// ---------- 场景：便利店夜班 ----------
+const sceneStore = {
+  back() {
+    rect(0, 0, W, 6, SC.stCeil);
+    for (const lx of [2, 34, 66]) {
+      rect(lx, 1, 28, 2, SC.stFlu);
+      rect(lx, 3, 28, 1, SC.stFluDim);
+    }
+    rect(0, 6, W, 46, SC.stWall);
+    // 左侧货架
+    for (let r = 0; r < 4; r++) {
+      const y = 11 + r * 8;
+      rect(2, y, 15, 1, SC.stShelf);
+      rect(2, y + 1, 15, 1, SC.stShelfLo);
+      for (let i = 0; i < 5; i++) {
+        const gx = 3 + i * 3;
+        const c = SC.stGoods[(r * 5 + i) % SC.stGoods.length];
+        rect(gx, y - 3, 2, 3, c);
+        rect(gx, y - 3, 2, 1, lighten(c, 0.35));
+      }
+    }
+    // 右侧货架
+    for (let r = 0; r < 4; r++) {
+      const y = 11 + r * 8;
+      rect(81, y, 14, 1, SC.stShelf);
+      rect(81, y + 1, 14, 1, SC.stShelfLo);
+      for (let i = 0; i < 4; i++) {
+        const gx = 82 + i * 3;
+        const c = SC.stGoods[(r * 3 + i + 2) % SC.stGoods.length];
+        rect(gx, y - 3, 2, 3, c);
+        rect(gx, y - 3, 2, 1, lighten(c, 0.35));
+      }
+    }
+    // 后墙咖啡机
+    rect(22, 24, 14, 12, '#39404a');
+    rect(23, 25, 12, 4, '#4a5361');
+    rect(24, 26, 4, 2, '#8c97a6');
+    rect(30, 26, 4, 2, '#8c97a6');
+    rect(25, 31, 3, 4, '#20262e');
+    rect(31, 31, 3, 4, '#20262e');
+    rect(24, 22, 10, 2, '#2c333c');
+    put(27, 23, SC.stPosScreen);
+    // 玻璃窗外的夜街
+    rect(58, 6, 21, 24, '#8fa3b5');
+    rect(59, 7, 19, 22, SC.stGlass);
+    rect(59, 22, 19, 7, SC.stStreet);
+    for (let i = 0; i < 4; i++) put(61 + i * 4, 24 + (i % 2), SC.stLamp);
+    const car = (clock * 0.35) % 90;
+    if (car < 30) {
+      const cx = Math.round(59 + car);
+      rect(cx, 25, 5, 3, '#d8e4f2');
+      rect(cx + 1, 24, 3, 1, '#d8e4f2');
+      put(cx, 26, '#ffe9a8');
+    }
+    // 营业灯牌
+    rect(61, 9, 15, 5, '#2f6fd0');
+    rect(62, 10, 13, 3, '#5f9be8');
+    rect(64, 11, 2, 1, '#eaf4ff');
+    rect(68, 11, 2, 1, '#eaf4ff');
+    rect(72, 11, 2, 1, '#eaf4ff');
+    // 地板
+    rect(0, 40, W, 14, SC.stFloor);
+    for (let x = 0; x < W; x += 16) rect(x, 40, 1, 14, SC.stFloorLo);
+    rect(0, 40, W, 1, SC.stFloorLo);
+  },
+  front() {
+    // 收银台
+    rect(0, DESK, W, 3, SC.stCounter);
+    rect(0, DESK, W, 1, SC.stCounterHi);
+    rect(0, DESK + 3, W, H - DESK - 3, SC.stCounterFront);
+    rect(0, DESK + 3, W, 1, '#9aa5af');
+    rect(0, H - 2, W, 2, '#9aa5af');
+    // 收银机（压在人物右下角前）
+    rect(52, DESK - 8, 11, 8, SC.stPos);
+    rect(53, DESK - 7, 9, 5, SC.stPosScreen);
+    rect(55, DESK - 6, 5, 1, '#0f3b2c');
+    rect(54, DESK - 2, 7, 2, '#2b313a');
+    // 购物篮
+    rect(8, DESK - 5, 11, 5, SC.stBasket);
+    rect(9, DESK - 4, 9, 1, '#5c9ad8');
+    rect(11, DESK - 7, 5, 2, '#2c628f');
+    // 糖果罐
+    rect(80, DESK - 6, 6, 6, '#efe2b4');
+    rect(79, DESK - 7, 8, 1, '#c9b87a');
+    put(81, DESK - 5, '#e2574c'); put(84, DESK - 4, '#4ade80'); put(82, DESK - 3, '#a78bfa');
+    // 小票
+    rect(31, DESK - 2, 6, 2, '#f5f5f1');
+    rect(32, DESK - 3, 4, 1, '#ffffff');
+  }
+};
+
+const SCENES = {
+  night: { label: '深夜工位', ...sceneNight },
+  dawn:  { label: '清晨书房', ...sceneDawn },
+  dusk:  { label: '黄昏工位', ...sceneDusk },
+  cafe:  { label: '雨天咖啡馆', ...sceneCafe },
+  live:  { label: '直播间', ...sceneLive },
+  winter: { label: '冬夜暖气片', ...sceneWinter },
+  store: { label: '便利店夜班', ...sceneStore }
+};
+
+// ---------- 形象 ----------
+function faceNow() {
+  const ex = EXPR[state.expression];
+  const f = { eyeL: ex.eyeL || ex.eye, eyeR: ex.eyeR || ex.eye, brow: ex.brow, mouth: ex.mouth, emote: ex.emote || null };
+  const t = clock - exprSince;
+  if (state.expression === 'laugh') f.mouth = (t % 520) < 260 ? 'laugh' : 'grin';
+  if (state.expression === 'sleepy' && t > 3000 && (t - 3000) % 6000 < 1200) f.mouth = 'yawn';
+  if (state.action === 'talk') f.mouth = TALK[talk.i][0];
+  if (state.action === 'think') {
+    const ph = t % 4500;
+    f.emote = ph < 3300 ? new Array(Math.min(3, Math.floor(ph / 500) + 1)).fill('.') : ['b'];
+  }
+  if (state.action === 'sleep') { f.eyeL = 'closed'; f.eyeR = 'closed'; f.emote = null; }
+  if (state.action === 'dance') { f.eyeL = 'happy'; f.eyeR = 'happy'; }
+  if (state.bubble) f.emote = state.bubble;
+  if (blink.closed > 0 && ex.eye === 'open') { f.eyeL = 'closed'; f.eyeR = 'closed'; }
+  return f;
+}
+
+function pupilOffset() {
+  if (state.pupil) {
+    const cl = v => Math.max(0, Math.min(2, 1 + Math.round(v)));
+    return [cl(state.pupil.x), cl(state.pupil.y)];
+  }
+  const g = wander.temp || state.gaze;
+  return PUPIL[g] || PUPIL.front;
+}
+
+function drawEye(x, y, kind) {
+  const [pxx, pyy] = pupilOffset();
+  if (kind === 'open') {
+    drawRows(EYES.open, x, y);
+    rect(x + pxx, y + pyy, 3, 3, PAL.k);
+    put(x + pxx, y + pyy, PAL.w);
+  } else if (kind === 'wide') {
+    drawRows(EYES.wide, x, y - 1);
+    rect(x + pxx, y + pyy, 3, 3, PAL.k);
+    put(x + pxx, y + pyy, PAL.w);
+  } else if (kind === 'half') {
+    drawRows(EYES.half, x, y);
+    rect(x + pxx, y + 2, 3, 2, PAL.k);
+  } else {
+    drawRows(EYES[kind], x, y);
+  }
+}
+
+// 连续口型：open 0..1，外部程序按音频包络驱动
+function drawMouthValue(open, dx, dy) {
+  const x = MX + dx, y = MY + dy;
+  if (open < 0.12) { rect(x + 1, y + 1, 4, 1, PAL.m); return; }
+  const h = 1 + Math.round(open * 2.2);        // 1..3 行
+  const top = y + 1 - ((h - 1) >> 1);
+  rect(x + 1, top, 4, h, PAL.m);
+  if (h >= 2) rect(x + 2, top, 2, 1, PAL.w);          // 牙
+  if (h >= 3) rect(x + 2, top + h - 1, 2, 1, PAL.r);  // 舌
+}
+
+// 眉毛：全部画在眼睛上方两行以上（眼睛从 y 开始，眉最高到 y-4），靠鼻子这头更低
+function drawBrows(kind, y) {
+  const b = PAL.x;
+  if (kind === 'neutral') {
+    rect(EX, y - 3, 3, 1, b); rect(EX + 3, y - 2, 2, 1, b);
+    rect(EX2, y - 2, 2, 1, b); rect(EX2 + 2, y - 3, 3, 1, b);
+  } else if (kind === 'stern') {
+    rect(EX, y - 4, 3, 1, b); rect(EX + 3, y - 3, 2, 1, b);
+    rect(EX2, y - 3, 2, 1, b); rect(EX2 + 2, y - 4, 3, 1, b);
+  } else if (kind === 'relaxed') {
+    rect(EX, y - 2, 5, 1, b); rect(EX2, y - 2, 5, 1, b);
+  } else if (kind === 'raised') {
+    rect(EX, y - 3, 5, 1, b); rect(EX2, y - 3, 5, 1, b);
+  } else if (kind === 'confused') {
+    rect(EX, y - 3, 5, 1, b); rect(EX2, y - 2, 5, 1, b);
+  }
+}
+
+// 表情气泡：圆角对话框 + 若干符号，画在人物右上方
+function drawEmote(glyphs, bob) {
+  if (!glyphs || !glyphs.length) return;
+  const sprites = glyphs.map(k => GLYPHS[k]).filter(Boolean);
+  if (!sprites.length) return;
+  const gap = 1;
+  const ws = sprites.map(g => g[0].length);
+  const inner = ws.reduce((a, b) => a + b, 0) + gap * (sprites.length - 1);
+  const bw = inner + 4, bh = 9;
+  const bx = 56, by = 2 + (Math.floor(clock / 800) % 2 ? -1 : 0) + bob;
+  for (let j = 0; j < bh; j++) {
+    for (let i = 0; i < bw; i++) {
+      const corner = (i === 0 || i === bw - 1) && (j === 0 || j === bh - 1);
+      if (corner) continue;
+      put(bx + i, by + j, (j === 0 || j === bh - 1 || i === 0 || i === bw - 1) ? '#3b3149' : '#fdf5e4');
+    }
+  }
+  // 小尾巴（指向人物）
+  put(bx - 2, by + bh - 1, '#3b3149');
+  put(bx - 1, by + bh - 1, '#3b3149');
+  put(bx - 2, by + bh, '#fdf5e4');
+  // 符号
+  let ox = bx + 2;
+  sprites.forEach((g, k) => {
+    drawRows(g, ox, by + 2, c => (c === 'w' ? '#2f2740' : null));
+    ox += ws[k] + gap;
+  });
+}
+
+// 说话时从嘴里喷出字符
+function drawTalkSpray(bob) {
+  const period = 130;
+  for (let i = 0; i < 6; i++) {
+    const birth = clock - i * period;
+    const age = clock - birth;
+    if (age < 0 || age > 420) continue;
+    const p = age / 420;
+    if (p > 0.85) continue;
+    const idx = Math.floor(birth / period);
+    const ch = SPRAY[((idx % SPRAY.length) + SPRAY.length) % SPRAY.length];
+    const dir = (idx % 2) ? 1 : -1;
+    const x = (dir > 0 ? 51 : 42) + dir * Math.round(p * 16);
+    const y = 23 + bob - Math.round(p * 13);
+    const col = idx % 3 === 0 ? '#ffffff' : (idx % 3 === 1 ? '#7fe6d0' : '#ff9ec4');
+    drawRows(FONT3[ch], x, y, c => (c === '#' ? col : null));
+  }
+}
+
+// 睡觉时往上飘的 Z
+function drawSleepZs(dy) {
+  for (let i = 0; i < 3; i++) {
+    const p = ((clock + i * 800) % 2400) / 2400;
+    const x = 56 + i * 5 + Math.round(p * 5);
+    const y = 13 - Math.round(p * 13) + i * 3;
+    drawRows(GLYPHS.Z, x, y, c => (c === 'w' ? '#d8e2f2' : null));
+  }
+}
+
+// 吃饭：端在胸前的一碗饭
+function drawBowl(dx) {
+  const bx = CH.x + 8 + dx, by = 27;
+  rect(bx + 2, by, 10, 1, '#dfe6f0');
+  rect(bx + 1, by + 1, 12, 1, '#b9c4d4');
+  rect(bx, by + 2, 14, 3, '#e9eef6');
+  rect(bx + 1, by + 5, 12, 1, '#a9b4c4');
+  rect(bx + 3, by - 1, 8, 1, '#efd9a4');
+  rect(bx + 4, by - 2, 6, 1, '#f7e8c6');
+  put(bx + 5, by - 2, '#e2574c');
+  put(bx + 8, by - 1, '#4ade80');
+  const f = ((Math.floor(clock / 450) % 3) + 3) % 3;
+  STEAM[f].forEach(([sx, sy], i) => put(bx + 7 + sx, by - 6 + sy, i === 2 ? '#5d6f86' : '#8fa3b8'));
+}
+
+function drawCharacter() {
+  const act = state.action;
+  let bob = 0, dx = 0, dy = 0;
+  if (act === 'type' && clock % 240 < 110) bob = 1;
+  if (act === 'talk' && TALK[talk.i][0] === 'wide' && talk.i % 2) bob = 1;
+  if (act === 'eat') bob = (clock % 780 < 390) ? 2 : 0;
+  if (act === 'dance') { const s = Math.floor(clock / 170) % 2; dx = s ? 1 : -1; bob = s ? 0 : 1; }
+  if (act === 'sleep') { dx = Math.floor(clock / 1900) % 2 ? 1 : -1; dy = 2; bob = Math.floor(clock / 950) % 2; }
+  drawRows(BODY_ROWS, CH.x + dx, CH.y + bob + dy);
+  const f = faceNow();
+  drawEye(EX + dx, EY + bob + dy, f.eyeL);
+  drawEye(EX2 + dx, EY + bob + dy, f.eyeR);
+  drawBrows(f.brow, EY + bob + dy);
+  if (state.mouth !== null) drawMouthValue(state.mouth, dx, bob + dy);
+  else drawRows(MOUTHS[f.mouth], MX + dx, MY + bob + dy);
+  if (act === 'eat') drawBowl(dx);
+  drawEmote(f.emote, bob + dy);
+  if (act === 'talk') drawTalkSpray(bob + dy);
+  if (act === 'sleep') drawSleepZs(dy);
+}
+
+// ---------- 一帧：背景层 → 人物 → 前景层（桌子挡人） ----------
+const BG = { scene: null, transparent: null, dark: '#1b2030', light: '#f1f3f7', green: '#00b140' };
+
+function render() {
+  const withScene = state.bg === 'scene';
+  px.fill(withScene ? C.wall : (state.bg === 'transparent' ? null : BG[state.bg]));
+  if (withScene) SCENES[state.scene].back();
+  drawCharacter();
+  if (withScene) SCENES[state.scene].front();
+}
+
+// ---------- 时钟 ----------
+function tick(dt) {
+  dt = dt * (state.speed || 1);
+  clock += dt;
+  updateCode(dt);
+  talk.left -= dt;
+  while (talk.left <= 0) { talk.i = (talk.i + 1) % TALK.length; talk.left += TALK[talk.i][1]; }
+  if (state.autoBlink) {
+    blink.left -= dt;
+    if (blink.left <= 0) { blink.closed = 130; blink.left = 2800 + Math.random() * 1600; }
+  }
+  if (blink.closed > 0) blink.closed -= dt;
+  if (state.autoIdle && state.action === 'idle' && state.expression === 'neutral') {
+    if (wander.temp) {
+      wander.hold -= dt;
+      if (wander.hold <= 0) { wander.temp = null; wander.left = 3000 + Math.random() * 4000; }
+    } else {
+      wander.left -= dt;
+      if (wander.left <= 0) { wander.temp = ['left', 'right', 'up'][Math.floor(Math.random() * 3)]; wander.hold = 700 + Math.random() * 900; }
+    }
+  } else {
+    wander.temp = null;
+  }
+  if (state.action === 'type') {
+    for (let n = 0; n < 2; n++) {
+      if (Math.random() < dt / 70) {
+        const x = 39 + Math.floor(Math.random() * 18);
+        if ((x - 39) % 3 !== 2) keys.push({ x, y: KEY_TOP + Math.floor(Math.random() * 2), until: clock + 130 });
+      }
+    }
+  }
+  while (keys.length && keys[0].until < clock) keys.shift();
+
+  // 时间轴：外部程序编排的一串状态变更
+  if (timeline) {
+    const t = clock - timeline.t0;
+    while (timeline.i < timeline.items.length && (timeline.items[timeline.i].at || 0) <= t) {
+      const it = Object.assign({}, timeline.items[timeline.i++]);
+      delete it.at;
+      setState(it);
+    }
+  }
+}
+
+// ---------- 画布 ----------
+const buffer = document.createElement('canvas');
+buffer.width = W; buffer.height = H;
+const bufferCtx = buffer.getContext('2d');
+const img = bufferCtx.createImageData(W, H);
+
+function paintBuffer() {
+  for (let i = 0; i < W * H; i++) {
+    const c = px[i];
+    if (!c) { img.data[i * 4 + 3] = 0; continue; }
+    const n = parseInt(c.slice(1), 16);
+    img.data[i * 4] = n >> 16 & 255;
+    img.data[i * 4 + 1] = n >> 8 & 255;
+    img.data[i * 4 + 2] = n & 255;
+    img.data[i * 4 + 3] = 255;
+  }
+  bufferCtx.putImageData(img, 0, 0);
+}
+
+// 旋转绘制：把取景框里的内容按 state.rot 转出来，k = 每个源像素放大多少
+function drawCropInto(ctx, crop, rot, ox, oy, k) {
+  const sw = crop.w, sh = crop.h;
+  const dw = (rot === 90 || rot === 270) ? sh * k : sw * k;
+  const dh = (rot === 90 || rot === 270) ? sw * k : sh * k;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  if (state.mirror) { ctx.translate(ox + dw, oy); ctx.scale(-1, 1); ox = 0; oy = 0; }
+  if (rot === 90) {
+    ctx.translate(ox + sh * k, oy); ctx.rotate(Math.PI / 2);
+    ctx.drawImage(buffer, crop.x, crop.y, sw, sh, 0, 0, sw * k, sh * k);
+  } else if (rot === 270) {
+    ctx.translate(ox, oy + sw * k); ctx.rotate(-Math.PI / 2);
+    ctx.drawImage(buffer, crop.x, crop.y, sw, sh, 0, 0, sw * k, sh * k);
+  } else if (rot === 180) {
+    ctx.translate(ox + sw * k, oy + sh * k); ctx.rotate(Math.PI);
+    ctx.drawImage(buffer, crop.x, crop.y, sw, sh, 0, 0, sw * k, sh * k);
+  } else {
+    ctx.drawImage(buffer, crop.x, crop.y, sw, sh, ox, oy, sw * k, sh * k);
+  }
+  ctx.restore();
+}
+
+// 导出用的画布：取景框内容 + 旋转 + 倍数 + 底色
+function buildExportCanvas() {
+  const c = state.crop;
+  const ow = state.rot === 90 || state.rot === 270 ? c.h : c.w;
+  const oh = state.rot === 90 || state.rot === 270 ? c.w : c.h;
+  const k = state.scale;
+  const cv = document.createElement('canvas');
+  cv.width = ow * k; cv.height = oh * k;
+  const ctx = cv.getContext('2d');
+  const bg = state.bg === 'scene' ? null : BG[state.bg];
+  if (bg) { ctx.fillStyle = bg; ctx.fillRect(0, 0, cv.width, cv.height); }
+  drawCropInto(ctx, c, state.rot, 0, 0, k);
+  return cv;
+}
+
+// 取景台：整张场景 + 可拖动的取景框
+const sceneCanvas = document.getElementById('scene');
+const sceneCtx = sceneCanvas.getContext('2d');
+const outCanvas = document.getElementById('out');
+const outCtx = outCanvas.getContext('2d');
+let viewScale = 8, dpr = 1;
+let nouiMode = false;   // 纯净模式：只输出成品画面，背景透明
+
+function fitScale() {
+  const avail = document.getElementById('stage').clientWidth - 36;
+  return Math.max(1, Math.min(8, Math.floor(avail / W)));
+}
+
+function layoutCanvases() {
+  dpr = window.devicePixelRatio || 1;
+  viewScale = fitScale();
+  const c = state.crop;
+  const ow = state.rot === 90 || state.rot === 270 ? c.h : c.w;
+  const oh = state.rot === 90 || state.rot === 270 ? c.w : c.h;
+  if (nouiMode) {
+    // 纯净模式：成品画面铺满窗口（OBS 浏览器源）
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const s = Math.min(vw / ow, vh / oh);
+    outCanvas.width = Math.max(1, Math.round(ow * s * dpr));
+    outCanvas.height = Math.max(1, Math.round(oh * s * dpr));
+    outCanvas.style.width = Math.round(ow * s) + 'px';
+    outCanvas.style.height = Math.round(oh * s) + 'px';
+    sceneCanvas.width = 1; sceneCanvas.height = 1;
+    return;
+  }
+  sceneCanvas.width = W * viewScale * dpr;
+  sceneCanvas.height = H * viewScale * dpr;
+  sceneCanvas.style.width = W * viewScale + 'px';
+  sceneCanvas.style.height = H * viewScale + 'px';
+  const os = Math.max(1, Math.min(viewScale, Math.floor(240 / Math.max(ow, oh))));
+  outCanvas.width = ow * os * dpr;
+  outCanvas.height = oh * os * dpr;
+  outCanvas.style.width = ow * os + 'px';
+  outCanvas.style.height = oh * os + 'px';
+}
+
+function drawSceneView() {
+  const s = viewScale;
+  sceneCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  sceneCtx.imageSmoothingEnabled = false;
+  sceneCtx.clearRect(0, 0, W * s, H * s);
+  sceneCtx.drawImage(buffer, 0, 0, W, H, 0, 0, W * s, H * s);
+  const c = state.crop;
+  const X = c.x * s, Y = c.y * s, CW = c.w * s, CHh = c.h * s;
+  sceneCtx.fillStyle = 'rgba(8,10,16,.62)';
+  sceneCtx.fillRect(0, 0, W * s, Y);
+  sceneCtx.fillRect(0, Y + CHh, W * s, H * s - (Y + CHh));
+  sceneCtx.fillRect(0, Y, X, CHh);
+  sceneCtx.fillRect(X + CW, Y, W * s - (X + CW), CHh);
+  sceneCtx.strokeStyle = '#2dd4bf';
+  sceneCtx.lineWidth = 2;
+  sceneCtx.strokeRect(X + 1, Y + 1, CW - 2, CHh - 2);
+  sceneCtx.strokeStyle = 'rgba(45,212,191,.35)';
+  sceneCtx.lineWidth = 1;
+  for (let i = 1; i < 3; i++) {
+    sceneCtx.beginPath();
+    sceneCtx.moveTo(X + Math.round(CW * i / 3) + .5, Y); sceneCtx.lineTo(X + Math.round(CW * i / 3) + .5, Y + CHh);
+    sceneCtx.moveTo(X, Y + Math.round(CHh * i / 3) + .5); sceneCtx.lineTo(X + CW, Y + Math.round(CHh * i / 3) + .5);
+    sceneCtx.stroke();
+  }
+  sceneCtx.fillStyle = '#2dd4bf';
+  for (const [hx, hy] of handlePoints()) {
+    sceneCtx.fillRect(hx - 3, hy - 3, 7, 7);
+    sceneCtx.fillStyle = '#0d1117';
+    sceneCtx.fillRect(hx - 1, hy - 1, 3, 3);
+    sceneCtx.fillStyle = '#2dd4bf';
+  }
+}
+
+function handlePoints() {
+  const c = state.crop, s = viewScale;
+  const x0 = c.x * s, y0 = c.y * s, x1 = (c.x + c.w) * s, y1 = (c.y + c.h) * s;
+  const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+  return [
+    [x0, y0], [mx, y0], [x1, y0],
+    [x0, my], [x1, my],
+    [x0, y1], [mx, y1], [x1, y1]
+  ];
+}
+
+function drawOutView() {
+  const c = state.crop;
+  const ow = state.rot === 90 || state.rot === 270 ? c.h : c.w;
+  const oh = state.rot === 90 || state.rot === 270 ? c.w : c.h;
+  const os = outCanvas.width / dpr / Math.max(1, ow);
+  outCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  outCtx.clearRect(0, 0, outCanvas.width / dpr, outCanvas.height / dpr);
+  outCtx.imageSmoothingEnabled = false;
+  const bg = state.bg === 'scene' ? null : BG[state.bg];
+  if (bg) { outCtx.fillStyle = bg; outCtx.fillRect(0, 0, ow * os, oh * os); }
+  drawCropInto(outCtx, c, state.rot, 0, 0, os);
+}
+
+function updateReadouts() {
+  const c = state.crop;
+  const ow = state.rot === 90 || state.rot === 270 ? c.h : c.w;
+  const oh = state.rot === 90 || state.rot === 270 ? c.w : c.h;
+  document.getElementById('cropInfo').textContent = c.w + '×' + c.h + ' @ (' + c.x + ',' + c.y + ')';
+  document.getElementById('rotInfo').textContent = state.rot + '°';
+  document.getElementById('sizeOut').textContent = ow * state.scale + '×' + oh * state.scale;
+  document.getElementById('scaleOut').textContent = ow * state.scale + '×' + oh * state.scale;
+}
+
+// ---------- 取景框交互 ----------
+const drag = { mode: null, handle: -1, sx: 0, sy: 0, ox: 0, oy: 0, ow: 0, oh: 0 };
+const HANDLES = ['nw', 'n', 'ne', 'w', 'e', 'sw', 's', 'se'];
+
+function evtPos(e) {
+  const r = sceneCanvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / viewScale, y: (e.clientY - r.top) / viewScale };
+}
+
+sceneCanvas.addEventListener('pointerdown', e => {
+  const p = evtPos(e);
+  const c = state.crop;
+  const s = viewScale;
+  const pts = handlePoints();
+  let hit = -1;
+  for (let i = 0; i < pts.length; i++) {
+    if (Math.abs(p.x * s - pts[i][0]) <= 6 && Math.abs(p.y * s - pts[i][1]) <= 6) { hit = i; break; }
+  }
+  sceneCanvas.setPointerCapture(e.pointerId);
+  if (hit >= 0) {
+    drag.mode = 'resize'; drag.handle = hit;
+  } else if (p.x >= c.x && p.x <= c.x + c.w && p.y >= c.y && p.y <= c.y + c.h) {
+    drag.mode = 'move';
+  } else {
+    drag.mode = 'new';
+    state.crop = { x: Math.round(p.x), y: Math.round(p.y), w: 1, h: 1 };
+  }
+  drag.sx = p.x; drag.sy = p.y;
+  drag.ox = c.x; drag.oy = c.y; drag.ow = c.w; drag.oh = c.h;
+  if (drag.mode === 'new') { drag.ox = Math.round(p.x); drag.oy = Math.round(p.y); drag.ow = 0; drag.oh = 0; }
+});
+
+sceneCanvas.addEventListener('pointermove', e => {
+  if (!drag.mode) return;
+  const p = evtPos(e);
+  const dx = p.x - drag.sx, dy = p.y - drag.sy;
+  const c = state.crop;
+  if (drag.mode === 'move') {
+    c.x = Math.max(0, Math.min(W - drag.ow, Math.round(drag.ox + dx)));
+    c.y = Math.max(0, Math.min(H - drag.oh, Math.round(drag.oy + dy)));
+  } else if (drag.mode === 'new') {
+    const x0 = Math.max(0, Math.min(W, drag.ox)), y0 = Math.max(0, Math.min(H, drag.oy));
+    const x1 = Math.max(0, Math.min(W, Math.round(p.x))), y1 = Math.max(0, Math.min(H, Math.round(p.y)));
+    c.x = Math.min(x0, x1); c.y = Math.min(y0, y1);
+    c.w = Math.max(1, Math.abs(x1 - x0)); c.h = Math.max(1, Math.abs(y1 - y0));
+  } else {
+    const h = HANDLES[drag.handle];
+    let x0 = drag.ox, y0 = drag.oy, x1 = drag.ox + drag.ow, y1 = drag.oy + drag.oh;
+    if (h.includes('w')) x0 = Math.max(0, Math.min(x1 - 2, Math.round(drag.ox + dx)));
+    if (h.includes('e')) x1 = Math.min(W, Math.max(x0 + 2, Math.round(drag.ox + drag.ow + dx)));
+    if (h.includes('n')) y0 = Math.max(0, Math.min(y1 - 2, Math.round(drag.oy + dy)));
+    if (h.includes('s')) y1 = Math.min(H, Math.max(y0 + 2, Math.round(drag.oy + drag.oh + dy)));
+    c.x = x0; c.y = y0; c.w = Math.max(2, x1 - x0); c.h = Math.max(2, y1 - y0);
+  }
+});
+
+const endDrag = () => { drag.mode = null; };
+sceneCanvas.addEventListener('pointerup', endDrag);
+sceneCanvas.addEventListener('pointercancel', endDrag);
+
+// ---------- 控件 ----------
+const OPTIONS = [
+  ['sceneSel', 'scene', Object.keys(SCENES).map(k => [k, SCENES[k].label])],
+  ['bg', 'bg', [['scene', '场景'], ['transparent', '透明'], ['dark', '深色'], ['light', '浅色'], ['green', '绿幕']]],
+  ['preset', 'preset', [['wide', '横屏 16:9'], ['tall', '竖屏 9:16'], ['square', '方形 1:1'], ['close', '特写 1:1']]],
+  ['rot', 'rot', [[0, '0°'], [90, '90°'], [180, '180°'], [270, '270°']]],
+  ['gaze', 'gaze', [['front', '正面'], ['left', '左'], ['right', '右'], ['up', '上'], ['down', '下']]],
+  ['expr', 'expression', [['neutral', '平静'], ['smile', '微笑'], ['laugh', '大笑'], ['surprised', '惊讶'],
+    ['confused', '疑惑'], ['focus', '专注'], ['sleepy', '困'], ['wink', '眨眼']]],
+  ['act', 'action', [['idle', '待机'], ['talk', '说话'], ['type', '敲代码'], ['think', '思考'],
+    ['eat', '吃饭'], ['sleep', '睡觉'], ['dance', '跳舞']]]
+];
+const TOGGLES = [['autoBlink', '自动眨眼'], ['autoIdle', '待机时张望']];
+const PRESETS = {
+  wide: { x: 0, y: 0, w: 96, h: 54 },
+  tall: { x: 34, y: 4, w: 27, h: 48 },
+  square: { x: 29, y: 9, w: 38, h: 38 },
+  close: { x: 35, y: 8, w: 26, h: 26 }
+};
+
+function addButton(host, key, value, label, onClick) {
+  const b = document.createElement('button');
+  b.textContent = label;
+  b.dataset.key = key;
+  b.dataset.value = String(value);
+  b.addEventListener('click', () => (onClick ? onClick() : setState({ [key]: typeof value === 'boolean' ? !state[key] : value })));
+  host.append(b);
+}
+for (const [id, key, items] of OPTIONS) {
+  const host = document.getElementById(id);
+  for (const [value, label] of items) {
+    if (key === 'preset') addButton(host, key, value, label, () => setState({ crop: Object.assign({}, PRESETS[value]) }));
+    else addButton(host, key, value, label);
+  }
+}
+{
+  const host = document.getElementById('auto');
+  for (const [key, label] of TOGGLES) addButton(host, key, true, label);
+}
+
+const scaleEl = document.getElementById('scale');
+scaleEl.addEventListener('input', () => {
+  state.scale = Math.max(1, Math.min(64, Math.round(Number(scaleEl.value) || 1)));
+});
+
+const stage = document.getElementById('stage');
+function refresh() {
+  document.querySelectorAll('button[data-key]').forEach(b => {
+    const k = b.dataset.key;
+    if (k === 'preset') { b.classList.toggle('on', false); return; }
+    b.classList.toggle('on', typeof state[k] === 'boolean' ? state[k] : state[k] === b.dataset.value);
+  });
+  stage.className = 'stage ' + (state.bg === 'transparent' ? 'bg-checker' : 'bg-' + state.bg);
+  document.getElementById('pause').textContent = state.paused ? '继续' : '暂停';
+}
+
+window.addEventListener('resize', () => { layoutCanvases(); });
+
+// ---------- 导出 ----------
+let exportUrl = null;
+function showExport(url, name, size) {
+  document.getElementById('exportTitle').textContent = name + '（' + size + '）';
+  const img = document.getElementById('exportImg');
+  if (exportUrl) URL.revokeObjectURL(exportUrl);
+  exportUrl = url;
+  img.src = url;
+  const link = document.getElementById('exportLink');
+  link.href = url; link.setAttribute('download', name);
+  document.getElementById('exportBox').hidden = false;
+}
+document.getElementById('exportClose').addEventListener('click', () => {
+  document.getElementById('exportBox').hidden = true;
+});
+document.getElementById('exportBox').addEventListener('click', e => {
+  if (e.target.id === 'exportBox') e.currentTarget.hidden = true;
+});
+
+document.getElementById('pause').addEventListener('click', () => setState({ paused: !state.paused }));
+document.getElementById('download').addEventListener('click', () => {
+  const c = state.crop;
+  const ow = state.rot === 90 || state.rot === 270 ? c.h : c.w;
+  const oh = state.rot === 90 || state.rot === 270 ? c.w : c.h;
+  const k = state.scale;
+  const cv = buildExportCanvas();
+  const size = ow * k + '×' + oh * k;
+  const name = 'jianguo-' + state.scene + '-' + state.bg + '-' + size + '.png';
+  cv.toBlob(blob => {
+    if (!blob) {
+      document.getElementById('exportTitle').textContent = '导出失败：浏览器不支持 toBlob';
+      document.getElementById('exportBox').hidden = false;
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    showExport(url, name, size);
+    const a = document.createElement('a');
+    a.href = url; a.download = name; a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => a.remove(), 4000);
+  }, 'image/png');
+});
+
+// ---------- 快捷键 ----------
+const KEYS = { '1': ['gaze', 'front'], '2': ['gaze', 'left'], '3': ['gaze', 'right'], '4': ['gaze', 'up'], '5': ['gaze', 'down'],
+  ' ': ['action', 'talk'], t: ['action', 'type'], k: ['action', 'think'], i: ['action', 'idle'] };
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'Escape') { document.getElementById('exportBox').hidden = true; return; }
+  if (KEYS[e.key.toLowerCase()]) {
+    const [k, v] = KEYS[e.key.toLowerCase()];
+    setState({ [k]: k === 'action' && state.action === v ? 'idle' : v });
+    e.preventDefault();
+  } else if (e.key.toLowerCase() === 'p') {
+    setState({ paused: !state.paused });
+  }
+});
+
+// ---------- 编程接口（给 AI / OBS / Node / 任何程序调用） ----------
+// 时间轴：[{at: 毫秒, ...状态}, ...]
+function play(script) {
+  const items = (script || []).slice().sort((a, b) => (a.at || 0) - (b.at || 0));
+  timeline = { items, t0: clock, i: 0 };
+  return items.length;
+}
+function stopTimeline() { timeline = null; }
+
+// 确定性渲染：把时钟直接设到 t 渲染一帧
+function renderAt(t) {
+  clock = Math.max(0, Number(t) || 0);
+  tick(0);
+  render(); paintBuffer(); drawSceneView(); drawOutView();
+  return sceneCanvas;
+}
+
+// 逐帧导出：固定 fps 连续推进内部动画，返回 PNG Blob 数组（给 AI 合成视频用）
+async function frames(opts = {}) {
+  const fps = Math.max(1, Math.min(60, Number(opts.fps) || 25));
+  const count = Math.max(1, Math.min(3600, Number(opts.count) || 60));
+  const dt = 1000 / fps;
+  const out = [];
+  exporting = true;
+  try {
+    for (let i = 0; i < count; i++) {
+      tick(dt);
+      render(); paintBuffer();
+      const cv = buildExportCanvas();
+      out.push(await new Promise(res => cv.toBlob(res, 'image/png')));
+    }
+  } finally { exporting = false; }
+  return out;
+}
+
+// 接口自描述：让调用方（尤其是 AI）运行时就能读懂每个字段
+const API = {
+  set: {
+    scene: { type: 'enum', values: Object.keys(SCENES), desc: '场景' },
+    bg: { type: 'enum', values: Object.keys(BG), desc: '底色：scene 场景 / transparent 透明 / dark / light / green 绿幕' },
+    expression: { type: 'enum', values: Object.keys(EXPR), desc: '表情（自带对应气泡）' },
+    action: { type: 'enum', values: Object.keys(ACTION_DEFAULT), desc: '动作：talk 说话 / type 敲代码 / think 思考 / eat 吃饭 / sleep 睡觉 / dance 跳舞 / idle 待机' },
+    gaze: { type: 'enum', values: Object.keys(PUPIL), desc: '眼神方向' },
+    mouth: { type: 'number|null', range: [0, 1], desc: '连续口型开合度；null = 回到表情自带口型。外部按音频包络逐帧驱动即可对口型' },
+    viseme: { type: 'enum|null', values: Object.keys(VISEME), desc: '音素口型，会换算成 mouth' },
+    pupil: { type: 'object|null', fields: { x: [-1, 1], y: [-1, 1] }, desc: '连续瞳孔偏移；null = 回到 gaze 表' },
+    bubble: { type: 'array|null', desc: '手动指定气泡符号，如 ["?","?"]；null = 回到表情默认' },
+    rot: { type: 'enum', values: [0, 90, 180, 270], desc: '旋转（只支持直角，保持像素锐利）' },
+    crop: { type: 'object', fields: { x: 'int', y: 'int', w: 'int', h: 'int' }, desc: '取景框（场景坐标系 96×54）' },
+    scale: { type: 'int', range: [1, 64], desc: '导出倍数' },
+    paused: { type: 'boolean', desc: 'true 暂停动画，false 继续' },
+    mirror: { type: 'boolean', desc: '水平镜像成品' },
+    speed: { type: 'number', range: [0.1, 4], desc: '动画速度倍率' },
+    autoBlink: { type: 'boolean', desc: '自动眨眼' },
+    autoIdle: { type: 'boolean', desc: '待机时张望' }
+  },
+  methods: {
+    set: 'setState(patch) —— 唯一的写入口，传部分字段即可',
+    get: 'getState() —— 读回当前状态',
+    on: 'on(evt, fn) —— 订阅 change / frame',
+    off: 'off(evt, fn)',
+    play: 'play([{at, ...状态}]) —— 按时间轴编排',
+    stop: 'stop() —— 清掉时间轴',
+    renderAt: 'renderAt(t) —— 把时钟设到 t 毫秒渲染一帧（确定性）',
+    frames: 'frames({fps, count}) —— 逐帧导出 PNG Blob 数组',
+    buildExportCanvas: 'buildExportCanvas() —— 拿到当前成品的离屏 canvas'
+  },
+  events: {
+    change: '状态变化时触发，参数是完整状态对象',
+    frame: '每帧渲染完触发，参数 {clock, state, canvas, out}'
+  }
+};
+
+window.jianguo = {
+  version: 3,
+  set: setState,
+  get: getState,
+  on, off,
+  play, stop: stopTimeline,
+  renderAt, frames, buildExportCanvas,
+  api: API,
+  canvas: sceneCanvas,
+  out: outCanvas,
+  scenes: Object.keys(SCENES),
+  expressions: Object.keys(EXPR),
+  actions: Object.keys(ACTION_DEFAULT),
+  gazes: Object.keys(PUPIL),
+  visemes: VISEME,
+  ready: true
+};
+
+// 网址参数
+const params = new URLSearchParams(location.search);
+const ALLOWED = {
+  scene: Object.keys(SCENES), bg: Object.keys(BG), rot: [0, 90, 180, 270],
+  gaze: Object.keys(PUPIL), expression: Object.keys(EXPR), action: Object.keys(ACTION_DEFAULT)
+};
+for (const k of Object.keys(ALLOWED)) {
+  const v = params.get(k);
+  if (v === null) continue;
+  if (k === 'rot') { const n = Number(v); if (ALLOWED.rot.includes(n)) state.rot = n; continue; }
+  if (ALLOWED[k].includes(v)) state[k] = v;
+}
+if (params.get('crop')) {
+  const p = params.get('crop').split(',').map(Number);
+  if (p.length === 4 && p.every(n => Number.isFinite(n))) {
+    state.crop = { x: Math.max(0, Math.min(W - 1, p[0] | 0)), y: Math.max(0, Math.min(H - 1, p[1] | 0)),
+      w: Math.max(2, Math.min(W, p[2] | 0)), h: Math.max(2, Math.min(H, p[3] | 0)) };
+  }
+}
+if (params.get('scale')) state.scale = Math.max(1, Math.min(64, Math.round(Number(params.get('scale')) || 1)));
+if (params.get('ui') === '0') {
+  nouiMode = true;
+  document.body.classList.add('noui');
+  // 成品画布原本在底部面板里，纯净模式把面板藏了 —— 把它搬到取景台上
+  document.getElementById('stage').appendChild(outCanvas);
+}
+if (params.get('auto') === '0') { state.autoBlink = false; state.autoIdle = false; }
+if (params.get('mirror') === '1') state.mirror = true;
+if (params.get('speed')) state.speed = Math.max(0.1, Math.min(4, Number(params.get('speed')) || 1));
+scaleEl.value = String(state.scale);
+
+// ---------- 主循环 ----------
+let lastLayoutKey = '';
+function loop(now) {
+  const dt = last === null ? 0 : Math.max(0, Math.min(100, now - last));
+  last = now;
+  if (!state.paused && !exporting) tick(dt);
+  render();
+  paintBuffer();
+  const c = state.crop;
+  const key = c.x + ',' + c.y + ',' + c.w + ',' + c.h + ',' + state.rot + ',' + state.scale;
+  if (key !== lastLayoutKey) { lastLayoutKey = key; layoutCanvases(); }
+  drawSceneView();
+  drawOutView();
+  updateReadouts();
+  refresh();
+  emit('frame', { clock, state: getState(), canvas: sceneCanvas, out: outCanvas });
+  requestAnimationFrame(loop);
+}
+let last = null;
+layoutCanvases();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
